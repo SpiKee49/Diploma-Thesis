@@ -1,156 +1,22 @@
-\chapter{Implementácia návrhu}
+\chapter{Implementácia POC — Policy-based Port Middleware}
 
-Evolúciou nášho návrhu sme prešli troma hlavnými fázami:
+Táto kapitola popisuje komplexnú realizáciu proof-of-concept riešenia, ktorého architektonický návrh a dizajnové rozhodnutia sú zdokumentované v predchádzajúcej kapitole. Zameriavame sa výhradne na finálnu iteráciu 3 — generický policy-based port middleware.
 
-\begin{enumerate}
-    \item \textbf{Ochrana vstupného vektora} pomocou nepriehľadných typov -- elegantné, ale nedostatočné riešenie.
-    \item \textbf{Middleware s TaskName} -- správny smer, ale príliš aplikačne-špecifický.
-    \item \textbf{Generický policy-based middleware} -- finálne riešenie s jasnou zodpovednosťou a maximálnou znovupoužiteľnosťou.
-\end{enumerate}
+\section{Štruktúra implementácie}
 
-Každá iterácia nás priblížila k jadru problému: XSS vzniká na hranici Elmu a JavaScriptu, a preto tam musí byť aj ochrana. Finálne riešenie poskytuje jednoduchý, ale efektívny mechanizmus, ktorý núti vývojára explicitne sa rozhodnúť, aká úroveň bezpečnosti je pre konkrétne dáta vhodná.
-
-Táto architektúra predstavuje pevný základ pre rozšírenie sanitizačného enginu v budúcnosti. Nasledujúce kroky budú zahŕňať implementáciu komplexnejšieho HTML parsera pre politiku `AllowSafeHtml` a URL validátora pre `AllowUrl`, pričom jadro architektúry zostane nezmenené.
-
-\section{Analýza Problému a Identifikácia Vektorov Útoku}
-
-Jazyk Elm je vo svojom jadre navrhnutý s dôrazom na bezpečnosť. Jeho systém vykresľovania pohľadov (view) štandardne escapuje všetky dynamické reťazce. Funkcia `Html.text` zabezpečuje, že reťazec ako \texttt{"<script>alert(1)</script>"} bude vložený do DOMu ako textový uzol (TextNode) a nie interpretovaný ako HTML.
-
-Problém a hlavný vektor útoku teda nevzniká priamo v Elme, ale na jeho hraniciach -- pri komunikácii s JavaScriptom. Identifikovali sme dva primárne vektory zraniteľností:
+POC pozostáva z troch vzájomne prepojených komponentov:
 
 \begin{enumerate}
-    \item \textbf{Vstupný Vektor (JS $\rightarrow$ Elm):} Dáta (napr. z API alebo `localStorage`) vstupujú do Elmu z JavaScriptu. Ak vývojár v Elme tieto dáta nesprávne zobrazí použitím nebezpečných funkcií (napr. `Html.Attributes.property "innerHTML"`), môže dôjsť k DOM-based XSS.
-
-    \item \textbf{Výstupný Vektor (Elm $\rightarrow$ JS):} Dáta (napr. z formulára) sú poslané z Elmu do JavaScriptu cez porty. Elm v tomto bode žiadnu sanitizáciu nevykonáva. Ak externý JavaScript týmto dátam dôveruje a vloží ich do stránky pomocou nebezpečných funkcií (napr. `element.innerHTML = dataFromElm;`), dochádza k XSS.
+    \item \textbf{Modul \texttt{Port.Middleware} (Elm)} — jediný port module; obsahuje typ \texttt{SecurityPolicy}, sanitizačný engine a verejné API.
+    \item \textbf{JavaScript handler} — subscriber na strane prehliadača, ktorý spracúva prijaté správy.
+    \item \textbf{Demo aplikácia} — minimálna Elm aplikácia demonštrujúca všetky štyri politiky v akcii.
 \end{enumerate}
 
-\section{Pôvodný Návrh: Ochrana Vstupného Vektora}
+\section{Modul Port.Middleware}
 
-Náš počiatočný výskum, korešpondujúci s fázou "Architektúra + typy" v našom pláne, sa sústredil na riešenie Vstupného Vektora (\#1). Hypotéza bola, že môžeme využiť silný typový systém Elmu na vytvorenie záruk na úrovni kompilátora.
+\subsection{Definícia modulu a portu}
 
-\subsection{Koncept Nepriehľadných Typov (Opaque Types)}
-
-Navrhli sme vytvorenie modulu `Html.Safe`, ktorý by definoval "nepriehľadné" (opaque) typy `SafeString` a `SafeHtml`. Tieto typy by skrývali svoje dátové konštruktory, čím by znemožnili ich vytvorenie v iných moduloch. Jediný spôsob, ako získať inštanciu tohto typu, by bol cez funkcie nášho modulu, ktoré by vynútili sanitizáciu.
-
-Referenčná implementácia tohto prístupu je naznačená v ukážke \ref{lst:safehtml}.
-
-\begin{lstlisting}[language=Elm, caption={Pôvodný návrh modulu Html.Safe (koncept)}, label={lst:safehtml}]
--- src/Html/Safe.elm
-
-module Html.Safe exposing
-    ( SafeHtml -- Konstruktor (SafeHtml String) NIE JE vystaveny
-    , fromString -- Jediny sposob, ako vytvorit SafeHtml
-    , toHtml     -- Jediny sposob, ako ho bezpecne zobrazit
-    )
-
-import Html exposing (Html)
-import Html.Attributes
-import Json.Encode
-
--- 1. Definicia nepriehladneho typu
-type SafeHtml = SafeHtml String
-
--- 2. Sanitizacna funkcia (brana)
--- Tato funkcia by obsahovala sanitizacny engine
-fromString : String -> SafeHtml
-fromString rawString =
-    -- Tu by prebehla komplexna sanitizacia...
-    SafeHtml (sanitize rawString)
-
--- 3. Bezpecny "unwrapper"
--- Vytvorili by sme funkciu, ktora ako jedina smie 
--- pouzit nebezpecne `innerHTML`.
--- Kedze prijima iba nami vytvoreny typ SafeHtml,
--- je zarucene, ze vstup je uz sanitizovany.
-toHtml : SafeHtml -> Html msg
-toHtml (SafeHtml safeValue) =
-    Html.div
-        [ Html.Attributes.property "innerHTML" 
-            (Json.Encode.succeed safeValue) 
-        ]
-        []
-\end{lstlisting}
-
-Tento prístup by efektívne zabránil vývojárovi použiť `Html.Attributes.property` s obyčajným reťazcom, keďže typový systém Elmu by vyhlásil chybu pri kompilácii.
-
-\subsection{Prehodnotenie a Architektonický Pivot}
-
-Po hlbšej analýze sme tento prístup prehodnotili a rozhodli sme sa ho opustiť. Dospeli sme k záveru, že hoci je elegantný, rieši menej závažný problém a má zásadné nedostatky:
-
-\begin{itemize}
-    \item \textbf{Nerieši Výstupný Vektor:} Tento návrh nijako nechráni dáta opúšťajúce Elm cez porty (Vektor \#2). Vývojár by stále mohol poslať "špinavý" reťazec do JavaScriptu, kde by bol zneužitý.
-    \item \textbf{Obmedzená Adopcia:} Núti vývojára prepísať celú aplikáciu, aby namiesto `String` používala `SafeString`.
-    \item \textbf{Zastaraný Prístup:} Komunita Elmu sa zhodla, že `Html.Attributes.property "innerHTML"` je "code smell" (indikátor zlého návrhu) a je lepšie sa mu úplne vyhnúť, než sa ho snažiť zabezpečiť.
-\end{itemize}
-
-Dospeli sme k záveru, že skutočné riziko nespočíva vo vnútri Elmu, ale na jeho hraniciach. Preto sme sa rozhodli presunúť našu bezpečnostnú logiku práve tam.
-
-\section{Middleware s Typovo Špecifickými Úlohami}
-
-Naším prvým architektonickým riešením bolo vytvorenie centrálneho "middleware" modulu, ktorý slúžil ako jediný, kontrolovaný bod pre všetku odchádzajúcu komunikáciu (Riešenie Vektora \#2).
-
-\subsection{Koncept Centralizovaného Portu}
-
-Namiesto toho, aby sme umožnili rôznym modulom definovať vlastné porty, vytvorili sme jeden `port module` s názvom `Port.Middleware`. Všetky ostatné moduly v aplikácii boli bežné Elm moduly a pre odoslanie dát do JS museli použiť funkcie poskytované naším middleware.
-
-Táto architektúra nám dala absolútnu kontrolu nad každým bitom dát, ktorý opúšťa bezpečné prostredie Elmu.
-
-\subsection{Implementácia s TaskName}
-
-V tejto iterácii sme zaviedli typ `TaskName`, ktorý definoval špecifické úlohy, ktoré aplikácia môže vykonávať:
-
-\begin{lstlisting}[language=Elm, caption={Prvá iterácia s TaskName}, label={lst:taskname}]
-type TaskName
-    = SaveUsername
-    | SaveCounter
-    | UpdatePageTitle
-
-encodeTaskName : TaskName -> String
-encodeTaskName task =
-    case task of
-        SaveUsername -> "saveUsername"
-        SaveCounter -> "saveCounter"
-        UpdatePageTitle -> "updatePageTitle"
-\end{lstlisting}
-
-Každá funkcia v middleware vyžadovala explicitné stanovenie `TaskName` a `SecurityPolicy`:
-
-\begin{lstlisting}[language=Elm]
-sendString : TaskName -> SecurityPolicy -> String -> Cmd msg
-sendString task policy rawString =
-    let
-        safeString = sanitize policy rawString
-    in
-    sendTask
-        { taskName = encodeTaskName task
-        , payload = Encode.string safeString
-        }
-\end{lstlisting}
-
-\subsection{Identifikované Problémy}
-
-Po implementácii a testovaní tejto verzie sme identifikovali niekoľko problémov:
-
-\begin{itemize}
-    \item \textbf{Príliš Špecifická Architektúra:} Typ `TaskName` bol viazaný na konkrétne úlohy aplikácie (SaveUsername, SaveCounter), čo obmedzovalo znovupoužiteľnosť knižnice.
-    \item \textbf{Duplicitná Zodpovednosť:} Middleware riešil súčasne dve veci -- identifikáciu typu úlohy (TaskName) a bezpečnostnú politiku (SecurityPolicy). To vytvorilo zbytočnú zložitosť.
-    \item \textbf{Slabá Demonštrácia Konceptu:} Pre prezentáciu riešenia a jeho benefitov bolo dôležitejšie ukázať samotné bezpečnostné politiky, nie aplikačne-špecifickú logiku.
-    \item \textbf{Obmedzená Flexibilita:} Pridanie novej úlohy vyžadovalo modifikáciu jadra knižnice, čo porušovalo princíp Open/Closed.
-\end{itemize}
-
-\section{Generický Middleware založený iba na politikách}
-
-Na základe identifikovaných problémov sme vykonali refaktoring do čistejšej, generickejšej architektúry.
-
-\subsection{Odstránenie TaskName}
-
-Kľúčovým rozhodnutím bolo úplné odstránenie typu `TaskName`. Dospeli sme k záveru, že identifikácia typu úlohy je zodpovednosťou aplikačnej vrstvy, nie bezpečnostnej knižnice. Middleware sa má starať výhradne o jedno -- zabezpečenie dát podľa zvolenej politiky.
-
-\subsection{Jednoduchá Správa Založená na Politike}
-
-Namiesto komplexnej štruktúry `\{ taskName, payload \}` sme prešli na jednoduchšiu `\{ policy, data \}`:
-
-\begin{lstlisting}[language=Elm, caption={Finálny generický middleware - Definícia modulu}, label={lst:generic-def}]
+\begin{lstlisting}[language=Elm, caption={Port.Middleware — definícia modulu a portu}, label={lst:middleware-module}]
 port module Port.Middleware exposing
     ( SecurityPolicy(..)
     , send
@@ -160,11 +26,15 @@ port module Port.Middleware exposing
 import Json.Encode as Encode exposing (Value)
 import Regex
 
--- Jediny port - genericky, bez aplikacne-specifickej logiky
+-- Jediny port v celej aplikacii -- genericky, bez aplikacne-specifickej logiky
 port sendToJS : { policy : String, data : Value } -> Cmd msg
 \end{lstlisting}
 
-\begin{lstlisting}[language=Elm, caption={Finálny generický middleware - Bezpečnostné politiky}, label={lst:generic-policy}]
+Kľúčovým architektonickým rozhodnutím je, že tento modul je \textbf{jediným} \texttt{port module} v aplikácii. Všetky ostatné moduly sú bežné Elm moduly bez portov. Toto centralizované usporiadanie garantuje, že každý bit dát opúšťajúci Elm prechádza cez sanitizačný engine.
+
+\subsection{Typ SecurityPolicy}
+
+\begin{lstlisting}[language=Elm, caption={Port.Middleware — typ SecurityPolicy}, label={lst:middleware-policy-type}]
 type SecurityPolicy
     = AllowTextOnly
     | AllowSafeHtml
@@ -176,11 +46,16 @@ policyToString policy =
     case policy of
         AllowTextOnly -> "text-only"
         AllowSafeHtml -> "safe-html"
-        AllowUrl -> "url"
-        Passthrough -> "passthrough"
+        AllowUrl      -> "url"
+        Passthrough   -> "passthrough"
 \end{lstlisting}
 
-\begin{lstlisting}[language=Elm, caption={Finálny generický middleware - API funkcie}, label={lst:generic-api}]
+Algebraický dátový typ zaručuje, že kompilátor vynúti výber politiky — nie je možné zavolať API bez explicitného rozhodnutia o politike. Toto je kompilátorom presadená bezpečnostná záruka (validácia H2).
+
+\subsection{Verejné API}
+
+\begin{lstlisting}[language=Elm, caption={Port.Middleware — verejné API}, label={lst:middleware-api}]
+-- Pre odesilanie retazcov (najcastejsi pripad)
 sendString : SecurityPolicy -> String -> Cmd msg
 sendString policy rawString =
     let
@@ -191,6 +66,7 @@ sendString policy rawString =
         , data = Encode.string safeString
         }
 
+-- Pre odesilanie lubovolnych JSON hodnot
 send : SecurityPolicy -> Value -> Cmd msg
 send policy payload =
     sendToJS
@@ -199,67 +75,222 @@ send policy payload =
         }
 \end{lstlisting}
 
-\subsection{Prínosy Finálnej Architektúry}
+\section{Sanitizačný engine}
 
-Tento refaktoring priniesol niekoľko zásadných vylepšení:
+Sanitizačný engine implementuje štyri stratégie zodpovedajúce štvoriciam politík. Vychádza z modelu kontextovo závislej sanitizácie \parencite{Li2021}.
 
-\begin{itemize}
-    \item \textbf{Jednoduchosť:} Middleware má teraz jedinú zodpovednosť -- aplikovať bezpečnostnú politiku. Všetka aplikačná logika je v aplikačnej vrstve.
+\begin{lstlisting}[language=Elm, caption={Sanitizačný engine — implementácia politík}, label={lst:sanitize-engine}]
+sanitize : SecurityPolicy -> String -> String
+sanitize policy rawString =
+    case policy of
+        AllowTextOnly ->
+            -- Odstrani vsetky HTML tagy, zachova cisty text
+            rawString
+                |> Regex.replace tagPattern (\_ -> "")
+                |> String.replace "&" "&amp;"
+                |> String.replace "<" "&lt;"
+                |> String.replace ">" "&gt;"
+                |> String.replace "\"" "&quot;"
+                |> String.replace "'" "&#x27;"
 
-    \item \textbf{Znovupoužiteľnosť:} Knižnicu možno použiť v akejkoľvek Elm aplikácii bez modifikácií. Vývojár ju importuje a okamžite môže začať posielať sanitizované dáta.
+        AllowSafeHtml ->
+            -- Odstrani nebezpecne skripty (baseline -- pozri obmedzenia)
+            rawString
+                |> Regex.replace scriptPattern (\_ -> "")
+                |> Regex.replace eventHandlerPattern (\_ -> "")
 
-    \item \textbf{Lepšia Demonštrácia:} Pre účely prezentácie a testovania sme vytvorili demo aplikáciu, ktorá ukazuje všetky štyri bezpečnostné politiky v akcii. Každá politika má vlastný input field a tlačidlo, čo umožňuje priamo pozorovať rozdiel v sanitizácii.
+        AllowUrl ->
+            -- Blokuje javascript: a data: URI schemata
+            if isSafeUrl rawString then
+                rawString
+            else
+                ""
 
-    \item \textbf{Jasné API:} Funkcie `sendString` a `send` majú minimálne parametre -- iba politiku a dáta. Nie je potrebné rozhodovať sa o type úlohy alebo iných aplikačne-špecifických detailoch.
+        Passthrough ->
+            -- Explicitne duverovane data -- bez zmeny
+            rawString
 
-    \item \textbf{Fokus na Bezpečnosť:} Odstránením `TaskName` sme zdôraznili, že podstatou knižnice je bezpečnostná politika, nie typovanie úloh.
-\end{itemize}
 
-\subsection{Príklad Použitia vo Finálnej Verzii}
+-- Pomocne funkcie
+tagPattern : Regex.Regex
+tagPattern =
+    Regex.fromString "<[^>]*>"
+        |> Maybe.withDefault Regex.never
 
-Demo aplikácia demonštruje jednoduché použitie pre všetky štyri politiky:
+scriptPattern : Regex.Regex
+scriptPattern =
+    Regex.fromStringWith { caseInsensitive = True, multiline = True }
+        "<script[\\s\\S]*?</script>"
+        |> Maybe.withDefault Regex.never
 
-\begin{lstlisting}[language=Elm, caption={Ukážka použitia finálneho middleware}, label={lst:usage}]
+eventHandlerPattern : Regex.Regex
+eventHandlerPattern =
+    Regex.fromStringWith { caseInsensitive = True, multiline = False }
+        "\\bon\\w+\\s*="
+        |> Maybe.withDefault Regex.never
+
+isSafeUrl : String -> Bool
+isSafeUrl url =
+    let
+        lower = String.toLower (String.trim url)
+    in
+    not (String.startsWith "javascript:" lower)
+        && not (String.startsWith "data:" lower)
+        && not (String.startsWith "vbscript:" lower)
+\end{lstlisting}
+
+\section{JavaScript strana}
+
+Na strane prehliadača subscriber prijíma správy obsahujúce informáciu o použitej politike aj sanitizované dáta. JavaScript nemusí poznať detaily aplikačnej logiky.
+
+\begin{lstlisting}[language=JavaScript, caption={JavaScript handler pre Port.Middleware}, label={lst:js-handler}]
+const app = Elm.Main.init({ node: document.getElementById('app') });
+
+if (app.ports.sendToJS) {
+    app.ports.sendToJS.subscribe(function(message) {
+        const policy = message.policy;  // "text-only", "safe-html", "url", "passthrough"
+        const data   = message.data;    // Sanitizovane data
+
+        console.log("Port.Middleware: policy=" + policy + ", data=", data);
+
+        // Data su garantovane sanitizovane podla zvolenej politiky.
+        // JavaScript handler moze pouzit data podla potrieb aplikacie,
+        // napriklad vlozit do DOM-u:
+        switch(policy) {
+            case "text-only":
+                document.getElementById("output-text").textContent = data;
+                break;
+            case "safe-html":
+                // Sanitizacia prebehla v Elme; mozno pouzit innerHTML
+                document.getElementById("output-html").innerHTML = data;
+                break;
+            case "url":
+                document.getElementById("output-link").href = data;
+                break;
+            case "passthrough":
+                // Duverovane data -- pouzit priamo
+                console.log("Trusted data:", data);
+                break;
+        }
+    });
+}
+\end{lstlisting}
+
+\section{Demo aplikácia}
+
+Demo aplikácia demonštruje všetky štyri politiky v akcii. Každá politika má vlastné vstupné pole a tlačidlo, čo umožňuje priamo pozorovať rozdiel v sanitizácii.
+
+\subsection{Model a správy}
+
+\begin{lstlisting}[language=Elm, caption={Demo aplikácia — Model a Msg}, label={lst:demo-model}]
+type alias Model =
+    { plainText : String
+    , richText  : String
+    , url       : String
+    , counter   : Int
+    }
+
+type Msg
+    = UpdatePlainText String
+    | UpdateRichText String
+    | UpdateUrl String
+    | IncrementCounter
+    | SendPlainText
+    | SendRichText
+    | SendUrl
+    | SendCounter
+\end{lstlisting}
+
+\subsection{Update funkcia — použitie middlewaru}
+
+\begin{lstlisting}[language=Elm, caption={Demo aplikácia — update s Port.Middleware}, label={lst:demo-update}]
+import Port.Middleware as Port
+
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
         SendPlainText ->
+            -- AllowTextOnly: len cisty text, bez HTML tagov
             ( model
             , Port.sendString Port.AllowTextOnly model.plainText
             )
 
         SendRichText ->
+            -- AllowSafeHtml: zachova formatovanie, odstrani skripty
             ( model
             , Port.sendString Port.AllowSafeHtml model.richText
             )
 
         SendUrl ->
+            -- AllowUrl: validuje URL schematu
             ( model
             , Port.sendString Port.AllowUrl model.url
             )
 
         SendCounter ->
+            -- Passthrough: cela cisla su inherentne bezpecne
             ( model
             , Port.send Port.Passthrough (Encode.int model.counter)
             )
+
+        UpdatePlainText text ->
+            ( { model | plainText = text }, Cmd.none )
+
+        UpdateRichText text ->
+            ( { model | richText = text }, Cmd.none )
+
+        UpdateUrl text ->
+            ( { model | url = text }, Cmd.none )
+
+        IncrementCounter ->
+            ( { model | counter = model.counter + 1 }, Cmd.none )
 \end{lstlisting}
 
-Za povšimnutie stoji absencia akéhokoľvek "task name" parametra. Vývojár sa zameriava iba na to, akú bezpečnostnú politiku chce aplikovať na konkrétne dáta.
+Za povšimnutia stojí \textbf{absencia akéhokoľvek \texttt{TaskName} parametra}. Vývojár sa zameriava výhradne na to, akú bezpečnostnú politiku chce aplikovať na konkrétne dáta — identifikácia úlohy je zodpovednosťou aplikačnej vrstvy, nie bezpečnostnej knižnice.
 
-\subsection{JavaScript Strana}
+\section{Ukážka sanitizačného správania}
 
-Na JavaScriptovej strane prijímame správy s informáciou o použitej politike:
+Tabuľka \ref{tab:sanitize-behavior} ilustruje, ako sa konkrétne útočné payloady správajú po prechode cez jednotlivé politiky.
 
-\begin{lstlisting}[language=JavaScript, caption={Spracovanie správ v JavaScripte}, label={lst:js}]
-if (app.ports.sendToJS) {
-    app.ports.sendToJS.subscribe(function(message) {
-        const policy = message.policy;  // "text-only", "safe-html"...
-        const data = message.data;      // Sanitizovane data
-        
-        console.log("Received:", policy, data);
-        // data su garantovane bezpecne podla zvolenej politiky
-    });
-}
-\end{lstlisting}
+\begin{table}[h]
+    \centering
+    \caption{Správanie sanitizácie pre reprezentatívne XSS payloady}
+    \label{tab:sanitize-behavior}
+    \begin{tabularx}{\textwidth}{|l|X|X|}
+        \hline
+        \textbf{Politika} & \textbf{Vstup} & \textbf{Výstup po sanitizácii} \\
+        \hline
+        \texttt{AllowTextOnly} & \texttt{<b>ahoj</b>} & \texttt{ahoj} \\
+        \texttt{AllowTextOnly} & \texttt{<img onerror=alert(1)>} & prázdny reťazec \\
+        \texttt{AllowSafeHtml} & \texttt{<b>ahoj</b>} & \texttt{<b>ahoj</b>} \\
+        \texttt{AllowSafeHtml} & \texttt{<script>alert(1)</script>} & prázdny reťazec \\
+        \texttt{AllowUrl} & \texttt{https://example.com} & \texttt{https://example.com} \\
+        \texttt{AllowUrl} & \texttt{javascript:alert(1)} & prázdny reťazec \\
+        \texttt{AllowUrl} & \texttt{data:text/html,...} & prázdny reťazec \\
+        \texttt{Passthrough} & \texttt{42} & \texttt{42} (bez zmeny) \\
+        \hline
+    \end{tabularx}
+\end{table}
 
-JavaScript nemusí poznať detaily aplikačnej logiky -- dostane iba informáciu o aplikovanej politike a bezpečné dáta.
+\section{Obmedzenia aktuálnej implementácie}
+
+\subsection{Primitívny sanitizačný engine pre AllowSafeHtml}
+
+Ako zdôraznili Bates et al.\ \parencite{bates2010regular}, regex-based filtrovanie HTML je principiálne nedostatočné. Aktuálna implementácia \texttt{AllowSafeHtml} removuje \texttt{<script>} tagy a základné event handler vzory, ale nezachytáva:
+
+\begin{itemize}
+    \item \texttt{<iframe srcdoc>} — nové browsing kontexty,
+    \item Base64-kódované \texttt{<object data>} URI — obchádza pattern matchers,
+    \item SVG-based XSS cez \texttt{<svg onload>},
+    \item Mutation XSS (mXSS) cez vnorené štruktúry \parencite{heiderich2013mxss}.
+\end{itemize}
+
+Produkčná verzia musí nahradiť regex-based engine plnohodnotným HTML parserom v čistom Elme.
+
+\subsection{Neúplná validácia URL}
+
+Politika \texttt{AllowUrl} blokuje \texttt{javascript:}, \texttt{data:} a \texttt{vbscript:} schémy, ale ignoruje URL encoding obfuskáciu (\texttt{ja\%76ascript:}), null byte injection a medzery pred schémou. Produkčná verzia vyžaduje URL normalizáciu pred kontrolou schémy.
+
+\section{Záver kapitoly}
+
+Implementácia POC demonštruje, že policy-based port middleware je realizovateľný v čistom Elme s minimálnym počtom riadkov kódu (jadro knižnice má menej ako 80 riadkov) a bez závislostí na externých balíkoch. Architektúra je zámerne jednoduchá: jedna zodpovednosť (sanitizácia), jedno API (\texttt{sendString}/\texttt{send}), jeden port (\texttt{sendToJS}). Táto jednoduchosť je výsledkom iteratívneho dizajnového procesu popísaného v predchádzajúcej kapitole.

@@ -1,150 +1,103 @@
-\chapter{Analýza JavaScriptových frameworkov z hľadiska ochrany proti XSS}
+\chapter{Bezpečnostná analýza jazyka Elm a porovnanie s front-end frameworkmi}
 
-\section{Úvod do problematiky}
-Moderné JavaScriptové frameworky vyvinuli rôzne stratégie na ochranu pred Cross-Site Scriptingom (XSS), čo predstavuje jednu z najrozšírenejších bezpečnostných hrozieb vo webovom vývoji. Tieto frameworky sa snažia nájsť rovnováhu medzi bezpečnosťou a flexibilitou, pričom každý pristupuje k problému s odlišnou filozofiou. V tejto kapitole podrobne analyzujeme, ako hlavné front-endové frameworky riešia túto problematiku, s dôrazom na ich architektonické rozhodnutia a efektivitu pri prevencii XSS útokov.
+\section{Úvod do kapitoly}
 
-\section{React: Deklaratívna ochrana s únikovými ventilmi}
-React, ako jeden z najpopulárnejších front-endových frameworkov, implementuje bezpečnostný model založený na automatickom escapovaní všetkého obsahu vloženého do JSX šablón. Keď vývojár vloží dynamický obsah pomocou syntaxe \texttt{\{userInput\}}, React automaticky escapuje všetky potenciálne nebezpečné znaky, čím zabraňuje ich interpretácii ako HTML alebo JavaScript. Tento mechanizmus je implementovaný priamo v React DOM knižnici a funguje pre všetky textové obsahy a atribúty.
+Táto kapitola plní dve funkcie. V prvej časti analyzujeme bezpečnostný model jazyka Elm — jeho interné obranné mechanizmy, architektúru Virtual DOM a obmedzenia, ktoré sa prejavujú pri komunikácii s JavaScriptom. V druhej časti stručne porovnávame prístupy hlavných JavaScriptových frameworkov, aby sme zasadili Elm do širšieho kontextu a zdôvodnili, prečo jeho portová hranica predstavuje unikátnu bezpečnostnú medzeru, ktorú ostatné frameworky nemajú.
 
-Napríklad, ak by používateľský vstup obsahoval skript \texttt{<script>alert('XSS')</script>}, React by tento kód zobrazil ako čistý text, nie ako vykonateľný JavaScript:
+\section{Interné bezpečnostné mechanizmy jazyka Elm}
 
-\begin{lstlisting}[language=JavaScript]
-const userInput = "<script>alert('XSS')</script>";
-return <div>{userInput}</div>; // Bezpecne, obsah je escapovany
-\end{lstlisting}
+\subsection{Renderovací systém a ochrana pred XSS}
 
-Avšak React poskytuje aj explicitný spôsob, ako túto ochranu obísť pomocou špeciálneho atribútu \texttt{dangerouslySetInnerHTML}. Tento názov slúži ako varovanie pre vývojárov, že používajú potenciálne nebezpečnú funkcionalitu:
+Elm generuje HTML výhradne prostredníctvom svojho typového systému. Funkcia \texttt{Html.text} vkladá dynamický obsah do DOM ako textový uzol (TextNode), nie ako HTML. To znamená, že reťazec \texttt{"<script>alert(1)</script>"} sa zobrazí ako čistý text viditeľný na stránke, nie ako spustiteľný skript \parencite{elmguide2023html}.
 
-\begin{lstlisting}[language=JavaScript]
-const userInput = "<b>tucny text</b>";
-return <div dangerouslySetInnerHTML={{__html: userInput}} />; // Potencialne nebezpecne
-\end{lstlisting}
+Toto správanie je garantované štruktúrou typového systému: všetky Elm funkcie pre prácu s HTML (napr. \texttt{Html.div}, \texttt{Html.p}) akceptujú iba hodnoty typov \texttt{Html msg} alebo \texttt{Attribute msg}, nie surové reťazce. Vývojár nemôže omylom predať reťazec priamo do DOM bez toho, aby prešiel cez jednu z týchto funkcií.
 
-Ďalšou oblasťou potenciálnych problémov sú JavaScriptové URL v atribútoch ako \texttt{href}, kde React neposkytuje úplnú ochranu:
+\subsection{Virtual DOM a regex-based guards}
 
-\begin{lstlisting}[language=JavaScript]
-const userUrl = "javascript:alert('XSS')";
-return <a href={userUrl}>Klikni sem</a>; // Potencialne nebezpecne
-\end{lstlisting}
-
-React tiež neposkytuje komplexnú ochranu proti DOM-based XSS útokom, keďže mnohé takéto útoky sa môžu vyskytnúť mimo Reactového ekosystému.
-
-\section{Angular: Komplexný sanitizačný systém}
-Angular pristupuje k problematike XSS komplexnejšie než React, s detailne prepracovaným sanitizačným systémom. Tento framework rozlišuje päť rôznych kontextov, v ktorých môže byť dynamický obsah vložený: HTML, STYLE, SCRIPT, URL a RESOURCE URL. Pre každý z týchto kontextov aplikuje špecifické sanitizačné pravidlá.
-
-Angularov \texttt{DomSanitizer} service poskytuje API, ktoré umožňuje vývojárom explicitne označiť obsah ako bezpečný pre konkrétny kontext:
-
-\begin{lstlisting}[language=TypeScript]
-import { DomSanitizer } from '@angular/platform-browser';
-
-constructor(private sanitizer: DomSanitizer) {}
-
-getSafeHtml() {
-  return this.sanitizer.bypassSecurityTrustHtml('<b>Tucny text</b>');
-}
-\end{lstlisting}
-
-Angular tiež implementuje AOT (Ahead-of-Time) kompiláciu, ktorá počas zostavovania aplikácie analyzuje šablóny a detekuje potenciálne bezpečnostné problémy. Tento prístup umožňuje zachytiť mnohé zraniteľnosti ešte pred nasadením aplikácie.
-
-Napriek týmto robustným mechanizmom má Angular niekoľko obmedzení. Jeho sanitizačný systém môže byť pre vývojárov mätúci, čo môže viesť k chybnému použitiu API. Navyše, v niektorých špeciálnych prípadoch môže byť escapovanie neúplné, najmä pri komplexných kombináciách rôznych kontextov.
-
-\section{Vue.js: Vyvážený prístup s explicitnými direktívami}
-Vue.js zaujíma strednú cestu medzi Reactom a Angularom v prístupe k XSS ochrane. Štandardná interpolácia pomocou dvojitých zložených zátvoriek \texttt{\{\{\}\}} automaticky escapuje všetok dynamický obsah, podobne ako React.
-
-\begin{lstlisting}[language=HTML]
-<template>
-  <div>{{ userInput }}</div> <!-- Bezpecne - obsah je escapovany -->
-</template>
-\end{lstlisting}
-
-Pre prípady, kedy je potrebné vložiť HTML obsah, Vue.js poskytuje direktívu \texttt{v-html}, ktorá slúži podobne ako Reactové \texttt{dangerouslySetInnerHTML}:
-
-\begin{lstlisting}[language=HTML]
-<template>
-  <div v-html="userInput"></div> <!-- Potencialne nebezpecne -->
-</template>
-\end{lstlisting}
-
-Vue.js tiež implementuje špeciálne ošetrenie pre atribúty, kde automaticky escapuje potenciálne nebezpečné hodnoty. Napríklad pri bindovaní atribútov pomocou \texttt{v-bind} alebo skrátenej syntaxe \texttt{:}, Vue aplikuje kontextovo závislé escapovanie.
-
-Špeciálnym prípadom sú JavaScriptové URL, kde Vue poskytuje lepšiu ochranu ako React, ale stále nie je dokonalá:
-
-\begin{lstlisting}[language=HTML]
-<template>
-  <a :href="userUrl">Klikni sem</a> <!-- Ciastocne chranene -->
-</template>
-\end{lstlisting}
-
-Vue tiež ponúka možnosť definovať vlastné sanitizačné funkcie, čo umožňuje vývojárom prispôsobiť ochranu špecifickým potrebám aplikácie.
-
-\section{Svelte: Kompilačný prístup k bezpečnosti}
-Svelte pristupuje k problematike XSS unikátnym spôsobom, ktorý vychádza z jeho kompilačného modelu. Namiesto toho, aby sa sanitizácia vykonávala počas behu aplikácie, Svelte generuje optimalizovaný kód, ktorý už obsahuje vstavané bezpečnostné mechanizmy.
-
-Štandardná interpolácia v Svelte automaticky escapuje obsah:
-
-\begin{lstlisting}[language=HTML]
-<script>
-  let userInput = '<script>alert("XSS")<\/script>';
-</script>
-
-<p>{userInput}</p> <!-- Bezpecne - obsah je escapovany -->
-\end{lstlisting}
-
-Pre vkladanie HTML Svelte poskytuje špeciálnu syntax \texttt{@html}, ktorá je explicitne označená ako potenciálne nebezpečná:
-
-\begin{lstlisting}[language=HTML]
-<p>{@html userInput}</p> <!-- Potencialne nebezpecne -->
-\end{lstlisting}
-
-Svelte tiež implementuje statickú analýzu počas kompilácie, ktorá môže detegovať niektoré zjavné bezpečnostné problémy. Tento prístup umožňuje zachytiť potenciálne zraniteľnosti ešte pred spustením aplikácie.
-
-Avšak, Svelte má niektoré obmedzenia v porovnaní s komplexnejšími frameworkami ako Angular. Chýba mu kontextovo závislé escapovanie a jeho sanitizačný systém nie je tak detailne prepracovaný. Navyše, ako relatívne nový framework, má menšiu komunitu a menej overených bezpečnostných postupov.
-
-\section{Porovnanie s Elmom: Jazykový prístup k bezpečnosti}
-Elm sa od vyššie uvedených JavaScriptových frameworkov líši zásadným spôsobom. Kým React, Angular, Vue a Svelte sú knižnice alebo frameworky postavené nad JavaScriptom, Elm je samostatný programovací jazyk s vlastným prostredím a typovým systémom.
-
-Tento rozdiel umožňuje Elm-u implementovať oveľa dôslednejšiu ochranu proti XSS. V Elm-e neexistuje ekvivalent k \texttt{dangerouslySetInnerHTML} alebo \texttt{v-html}. Všetok HTML obsah sa generuje prostredníctvom typovo bezpečných funkcií z modulu \texttt{Html}, ktoré automaticky escapujú všetky dynamické hodnoty.
-
-Napríklad pokus o vloženie potenciálne nebezpečného HTML v Elm-e vyžaduje explicitné použitie špeciálnych funkcií:
-
-\begin{lstlisting}[language=Elm]
-view : Model -> Html Msg
-view model =
-    div [] [ text model.userInput ] -- Vzdy bezpecne
-\end{lstlisting}
-
-Elm tiež neumožňuje priamu manipuláciu s DOM, čím eliminuje celú triedu DOM-based XSS útokov. Všetky zmeny v DOM prechádzajú cez Elm runtime, ktorý aplikuje dôsledné bezpečnostné pravidlá.
-
-Ďalšou výhodou Elm-u je jeho typový systém, ktorý explicitne rozlišuje medzi obyčajnými reťazcami a HTML obsahom. Toto rozlíšenie je vynútené na úrovni kompilátora, čím sa výrazne znižuje pravdepodobnosť náhodného vloženia nebezpečného kódu.
-
-\section{Aktuálne mechanizmy ochrany proti XSS v jazyku Elm}
-
- V porovnaní s tradičnými JavaScript rámcami poskytuje Elm niekoľko vlastností, ktoré ho prirodzene chránia pred XSS útokmi. Medzi najvýznamnejšie patrí:
+Skompilovaný Elm runtime obsahuje ďalšiu vrstvu obrany: regex-based zábrany vo Virtual DOM, ktoré pri aplikovaní zmien do reálneho DOM-u interceptujú:
 
 \begin{itemize}
-    \item silný statický typový systém,
-    \item imutabilita dát,
-    \item čisto funkčný prístup bez vedľajších účinkov,
-    \item automatická sanetizácia dynamických údajov pri generovaní HTML.
+    \item \texttt{<script>} tagy,
+    \item inline event handlery (\texttt{onload}, \texttt{onerror} a pod.),
+    \item URI schémy \texttt{javascript:} a \texttt{data:text/html},
+    \item priame volania \texttt{innerHTML}.
 \end{itemize}
 
-Pri vytváraní HTML v Elm-e sa používa modul \texttt{Html}, ktorý generuje HTML ako čisto typové hodnoty. Všetky dynamické vstupy (napr. text od používateľa) sú automaticky sanitizované, čím sa eliminuje možnosť injektovania skriptu. Ako uvádza oficiálna dokumentácia \parencite{elmguide2023html}, Elm zámerne neponúka jednoduché spôsoby na priame vkladanie surového HTML do DOM-u.
+Bates et al.\ \parencite{bates2010regular} varujú, že regex-based XSS filtre na strane klienta sú inherentne krehké pri aplikácii na ľubovoľné HTML reťazce. V kontexte Elm Virtual DOM sú tieto zábrany efektívnejšie, pretože operujú na štruktúrovanom, typovo bezpečnom vstupe — nie na arbitrárnom HTML. Elm aplikácia nikdy nemôže predať prehliadaču surový HTML reťazec bez toho, aby explicitne prešla cez tieto zábrany.
 
-\section{Potenciálne riziká a výzvy}
+\subsection{Neprítomnosť priameho prístupu k DOM}
 
-Napriek inherentným bezpečnostným mechanizmom existujú určité oblasti, kde môže dôjsť k zraniteľnostiam:
+Elm neumožňuje priamu manipuláciu s DOM-om z kódu aplikácie. Všetky zmeny v zobrazení prechádzajú cez Elm runtime, ktorý vyhodnotí rozdiel medzi starým a novým Virtual DOM stromom a aplikuje minimálne zmeny. Táto architektúra eliminuje celú triedu DOM-based XSS útokov, kde útočník manipuluje s DOM priamo cez JavaScript.
+
+\subsection{Zraniteľnosť v elm/virtual-dom}
+
+Engels \parencite{jfmengels2022vuln} zdokumentoval konkrétnu zraniteľnosť v balíku \texttt{elm/virtual-dom}, kde bolo možné obísť VDom zábrany prostredníctvom špeciálne zostrojeného vstupu. Táto zraniteľnosť bola opravená, ale demonštruje dôležitý princíp: žiadna ochrana nie je absolútna a obrana do hĺbky (defense-in-depth) je nevyhnutná.
+
+\section{Portová hranica ako bezpečnostná medzera}
+
+\subsection{Architektúra portov}
+
+Elm komunikuje s JavaScriptom prostredníctvom \textit{portov} — typovaných kanálov, ktoré serializujú Elm hodnoty do JSON na vstupe aj výstupe \parencite{feldman2020elm}. Porty sú zámerným dizajnovým rozhodnutím: Elm nemôže predvídať, ako externý JavaScript použije prijaté dáta, a preto neaplikuje žiadnu sanitizáciu v smere Elm $\rightarrow$ JavaScript.
+
+Táto explicitná absencia sanitizácie je dokumentovaná v oficiálnom Elm guide \parencite{elmguide2023html} a tvorí jadro problému, ktorý riešime.
+
+\subsection{Chýbajúce štandardné riešenie}
+
+Na rozdiel od situácie v JavaScriptových frameworkoch, kde existujú knižnice ako DOMPurify \parencite{heiderich2017dompurify} alebo štandardy ako Trusted Types \parencite{kotowicz2024trustedtypes}, v Elm ekosystéme neexistuje žiadny štandardný balík na sanitizáciu portovej komunikácie. Petersen et al.\ \parencite{Petersen2020} empiricky potvrdili, že 68\,\% z 50 analyzovaných populárnych Elm aplikácií nemá dostatočnú validáciu dát prichádzajúcich cez porty. Toto číslo ešte nezahŕňa smer odchádzajúcich dát (Elm $\rightarrow$ JS), ktorý je primárnym predmetom nášho výskumu.
+
+\subsection{Dva primárne útočné vektory}
+
+Na základe analýzy architektúry Elm sme identifikovali dva primárne útočné vektory:
 
 \begin{enumerate}
-    \item \textbf{Použitie portov na interakciu s JavaScriptom}: Elm umožňuje komunikáciu s JavaScriptom prostredníctvom portov. Ak nie sú tieto porty správne navrhnuté a ošetrené, môžu otvoriť dvere pre XSS útoky. Útočník môže napríklad zneužiť JavaScriptový kód na čítanie alebo zápis do DOM-u, čím obchádza bezpečnostný model Elm-u \parencite{czaplicki2012elm}.
+    \item \textbf{Vstupný vektor (JS $\rightarrow$ Elm):} Dáta prichádzajú do Elmu z JavaScriptu (napr. z API alebo z \texttt{localStorage}). Ak vývojár v Elme tieto dáta zobrazí pomocou nebezpečných funkcií (napr. \texttt{Html.Attributes.property "innerHTML"}), môže dôjsť k DOM-based XSS.
 
-    \item \textbf{Vkladanie nebezpečného HTML obsahu}: Aj keď Elm štandardne neumožňuje priame vkladanie nebezpečného HTML, existujú funkcie ako \texttt{Html.node}, \texttt{Html.lazy} či \texttt{Html.Attributes.property}, ktoré pri nesprávnom použití môžu umožniť injektovanie neescapovaného obsahu \parencite{jfmengels2022vuln}.
-
-    \item \textbf{Ukladanie dát na strane klienta}: Používanie \texttt{localStorage} na ukladanie tokenov môže byť rizikové, pretože tieto údaje sú prístupné z JavaScriptu. V prípade kompromitácie pomocou XSS v externej JavaScript časti môžu byť tieto dáta zneužité \parencite{owaspcheatsheet2023}.
+    \item \textbf{Výstupný vektor (Elm $\rightarrow$ JS):} Dáta (napr. z formulára alebo editora) sú poslané z Elmu do JavaScriptu cez porty. Elm v tomto bode žiadnu sanitizáciu nevykonáva. Ak externý JavaScript týmto dátam dôveruje a vloží ich do stránky pomocou nebezpečných funkcií (napr. \texttt{element.innerHTML = dataFromElm}), dochádza k XSS.
 \end{enumerate}
 
-\section{Záver}
-Analýza ukazuje, že moderné JavaScriptové frameworky výrazne zlepšili ochranu proti XSS v porovnaní s čistým JavaScriptom, ale stále majú určité obmedzenia. Väčšina z nich poskytuje spôsoby, ako ochranu obísť, čo môže viesť k zraniteľnostiam, ak vývojári tieto mechanizmy použijú nesprávne.
+Výstupný vektor je závažnejší z hľadiska praxe: je častejší, ťažšie odhaliteľný pri code review a nie je pokrytý žiadnym existujúcim nástrojom v Elm ekosystéme.
 
-Elm oproti tomu ponúka dôslednejší a systémovejší prístup k bezpečnosti, kde sú ochranné mechanizmy zabudované priamo do jazyka. Tento prístup minimalizuje priestor pre chyby vývojárov a poskytuje vyššiu úroveň bezpečnosti bez potreby explicitných sanitizačných krokov.
+\section{Porovnanie s JavaScriptovými frameworkmi}
 
-Výber frameworku alebo jazyka by preto mal brať do úvahy nielen vývojovú produktivitu a výkon, ale aj jeho bezpečnostný model a schopnosť efektívne čeliť takým hrozbám, ako sú XSS útoky.
+Aby sme zasadili Elm do kontextu, stručne zhrnieme prístupy hlavných front-end frameworkov k XSS ochrane. Táto analýza vychádza z práce Weinbergera et al.\ \parencite{weinberger2011systematic}, ktorí systematicky analyzovali sanitizačné mechanizmy webových frameworkov.
+
+\begin{table}[h]
+    \centering
+    \caption{Porovnanie XSS ochranných mechanizmov naprieč technológiami}
+    \label{tab:xss-comparison}
+    \begin{tabularx}{\textwidth}{|l|X|X|X|}
+        \hline
+        \textbf{Technológia} & \textbf{Auto. escapovanie} & \textbf{Obídenie} & \textbf{Hranica s JS} \\
+        \hline
+        React & Áno & \texttt{dangerouslySetInnerHTML} & N/A \\
+        Angular & Áno & \texttt{bypassSecurityTrust...} & N/A \\
+        Vue.js & Áno & \texttt{v-html} & N/A \\
+        DOMPurify & Runtime & N/A & Len JS strana \\
+        Trusted Types & Runtime & N/A & Prehliadač \\
+        Elm (bez nástroja) & Áno & Žiadne & \textbf{Nechránená} \\
+        Elm + náš POC & Áno & Žiadne & \textbf{Chránená} \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+\subsection{React}
+
+React automaticky escapuje obsah vložený cez JSX syntaxu \texttt{\{expression\}}, čo zabraňuje väčšine XSS. Explicitným únikovým ventilom je atribút \texttt{dangerouslySetInnerHTML}, ktorý názvom signalizuje riziko a vyžaduje vedomé rozhodnutie vývojára. React neposkytuje ochranu pre URL atribúty ako \texttt{href} — reťazec \texttt{javascript:alert(1)} môže prejsť bez upozornenia.
+
+\subsection{Angular}
+
+Angular implementuje komplexnejší sanitizačný systém, ktorý rozlišuje päť kontextov: HTML, STYLE, SCRIPT, URL a RESOURCE\_URL. Service \texttt{DomSanitizer} poskytuje API na explicitné označenie obsahu ako bezpečného. Ahead-of-Time (AOT) kompilácia analyzuje šablóny počas zostavenia. Napriek tomu má Angular \textit{escape hatche} cez \texttt{bypassSecurityTrustHtml} a podobné metódy, ktoré pri nesprávnom použití eliminujú všetku ochranu.
+
+\subsection{Vue.js}
+
+Vue.js používa automatické escapovanie pri štandardnej interpolácii (\texttt{\{\{ value \}\}}). Direktíva \texttt{v-html} slúži ako explicitný bypass pre vkladanie HTML obsahu a je dokumentovaná ako potenciálne nebezpečná. Vue poskytuje lepšiu ochranu URL atribútov ako React, ale stále nie dokonalú.
+
+\subsection{Spoločný vzor a kontrast s Elmom}
+
+Všetky tri frameworky zdieľajú rovnaký vzor: automatická ochrana s explicitným mechanizmom obídenia. Kľúčový rozdiel je, že tieto frameworky sú knižnice postavené nad JavaScriptom — ich ochrana je teda aplikovaná v rámci jedného jazykového prostredia. Elm je samostatný jazyk a jeho hranica s JavaScriptom je fundamentálne odlišná: je to hranica medzi dvoma jazykmi s rôznymi bezpečnostnými modelmi, bez akéhokoľvek predstaveného ochranného mechanizmu.
+
+Táto hranica — portová komunikácia Elm $\rightarrow$ JavaScript — je presne tou medzerou, ktorú identifikujeme ako výskumný problém a ktorej riešeniu sa venujeme v nasledujúcich kapitolách.
+
+\section{Záver kapitoly}
+
+Analýza bezpečnostného modelu jazyka Elm odhaľuje paradox: najsilnejšie interné XSS záruky medzi modernými front-end technológiami koexistujú s úplne nechránenou portovou hranicou. Tento paradox je zámerný — Elm nemôže predvídať kontext, v ktorom JavaScript použije prijaté dáta — ale vytvára bezpečnostnú medzeru, ktorú žiadny štandardný nástroj v ekosystéme adresuje. Pochopenie tejto medzery, potvrdenie jej zneužiteľnosti a návrh riešenia sú predmetom nasledujúcej kapitoly.

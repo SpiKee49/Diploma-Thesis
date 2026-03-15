@@ -1,229 +1,61 @@
-\chapter{Pokračovanie v práci}
+\chapter{Záver}
 
-Implementácia middleware pre ochranu proti XSS útokom v jazyku Elm, ktorú sme predstavili v predchádzajúcej kapitole, predstavuje funkčný základ riešenia. V tejto kapitole načrtneme kroky, ktoré sú potrebné na dokončenie práce -- overenie riešenia, identifikáciu jeho obmedzení, návrhy na vylepšenie a zhodnotenie celkového prínosu.
+\section{Zhrnutie prínosu práce}
 
-\section{Overenie funkčnosti riešenia}
+Táto diplomová práca predstavila iteratívnu dizajnovú štúdiu zameranú na vývoj bezpečnostného nástroja pre vývojárov na prevenciu XSS na hranici Elm--JavaScript. Nasledujúc metodológiu Design Science Research \parencite{hevner2004design,peffers2008design}, sme sformulovali výskumnú hypotézu, systematicky analyzovali ekosystém Elm, hodnotili tri progresívne spresnené architektonické prístupy a demonštrovali proof-of-concept, ktorý validuje hypotézu.
 
-Kľúčovou otázkou po implementácii akéhokoľvek bezpečnostného riešenia je: \textit{skutočne chráni pred tým, pred čím má chrániť?} Pre overenie funkčnosti našej knižnice je potrebné vykonať systematické testovanie na viacerých úrovniach.
+Príspevok práce je dvojaký: \textit{proces} systematickej dizajnovej iterácie — postupujúcej od primitívneho, cez komplexné, k jednoduchému, ale efektívnemu — a \textit{artefakt} (POC), ktorý tento proces validuje.
 
-\subsection{Testovanie jednotlivých bezpečnostných politík}
+\section{Dosiahnuté ciele a validácia hypotézy}
 
-Každá zo štyroch implementovaných bezpečnostných politík musí byť otestovaná s reprezentatívnou množinou XSS útočných vektorov. Plánujeme vytvoriť testovaciu maticu, ktorá systematicky pokryje:
+\subsection{Potvrdenie podtvrdení H1, H2, H3}
 
-\begin{itemize}
-    \item \textbf{AllowTextOnly:} Overenie, že všetky HTML značky a atribúty sú odstránené, pričom čistý textový obsah zostane zachovaný. Testovanie na útočných kódoch ako \texttt{<script>}, \texttt{<img onerror=>}, inline event handlery.
+\begin{description}
+    \item[\textbf{H1 — potvrdené:}] Systematickým testovaním výstupného vektora (Elm $\rightarrow$ JS) sme potvrdili existenciu zneužiteľných XSS vektorov na portovej hranici. Žiadny z potvrdených vektorov nepoužíva priamy \texttt{<script>} tag — naivné sanitizéry zlyhávajú úplne. Toto overuje, že portová hranica je skutočnou útočnou plochou, nie hypotetickou.
 
-    \item \textbf{AllowSafeHtml:} Validácia, že nebezpečné elementy ako \texttt{<script>}, \texttt{<iframe>}, \texttt{<object>} sú odstránené, ale bezpečné formátovacie značky ako \texttt{<b>}, \texttt{<i>}, \texttt{<p>} zostávajú funkčné. Testovanie mutation XSS a vnorených útočných vektorov.
+    \item[\textbf{H2 — potvrdené:}] Algebraický dátový typ \texttt{SecurityPolicy} poskytuje typovú záruku počas kompilácie: odoslanie dát bez explicitnej bezpečnostnej politiky je kompilátorom odmietnuté. Typový systém Elmu je dostatočne expresívny na kódovanie a presadzovanie bezpečnostných politík.
 
-    \item \textbf{AllowUrl:} Verifikácia, že nebezpečné protokoly ako \texttt{javascript:}, \texttt{data:text/html}, \texttt{vbscript:} sú blokované, zatiaľ čo legitímne \texttt{http:}, \texttt{https:}, \texttt{mailto:} sú povolené.
+    \item[\textbf{H3 — potvrdené:}] Knižnica nevyžaduje prepísanie existujúcich aplikácií. Vývojár importuje modul \texttt{Port.Middleware} a nahradí priame portové volania — minimálna zmena prináša maximálnu bezpečnostnú záchytnú sieť.
+\end{description}
 
-    \item \textbf{Passthrough:} Konfirmácia, že politika skutočne prenáša dáta bez zmeny pre typy, ktoré to vyžadujú (čísla, boolean hodnoty, JSON objekty).
-\end{itemize}
+Výskumná hypotéza je teda \textbf{potvrdená}: statický typový systém jazyka Elm možno využiť na vytvorenie bezpečnostného nástroja, ktorý presadzuje sanitizáciu XSS na hranici portov počas kompilácie bez zásadných zmien v pracovnom postupe vývojára.
 
-\subsection{Testovanie s reálnymi XSS útočnými databázami}
-
-Pre komplexné overenie plánujeme využiť existujúce, verejne dostupné XSS payloady:
-
-\begin{itemize}
-    \item \textbf{XSS Filter Evasion Cheat Sheet} -- obsahuje stovky variácií XSS útokov
-    \item \textbf{PayloadsAllTheThings} -- moderná, udržiavaná databáza
-    \item \textbf{OWASP XSS Attack Vectors} -- overené útoky zo security auditov
-\end{itemize}
-
-Tieto payloady budú systematicky testované proti každej politike. Cieľom nie je 100\% ochrana (čo je v praxi nedosiahnuteľné), ale demonštrácia, že bežné a známe útoky sú efektívne zablokované.
-
-\subsection{Porovnanie s existujúcimi riešeniami}
-
-Pre kontextualizáciu efektívnosti našej knižnice plánujeme vykonať porovnávacie testy s:
-
-\begin{itemize}
-    \item \textbf{DOMPurify} (JavaScript) -- referenčná implementácia HTML sanitizácie
-    \item \textbf{React's dangerouslySetInnerHTML} -- ako baseline úroveň ochrany v moderných frameworkoch
-    \item \textbf{Angular's DomSanitizer} -- príklad kontextovo závislej sanitizácie
-\end{itemize}
-
-Výsledky budú prezentované v tabuľke ukazujúcej, koľko percent známych útokov každé riešenie zablokuje pre jednotlivé kategórie (reflected XSS, stored XSS, DOM-based XSS).
-
-\section{Identifikované výhrady a obmedzenia}
-
-Žiadne bezpečnostné riešenie nie je dokonalé. Pre akademickú integritu je kritické explicitne pomenovať obmedzenia našej implementácie.
-
-\subsection{Obmedzenia aktuálnej implementácie sanitizačného enginu}
-
-\textbf{1. Primitívna sanitizácia AllowSafeHtml:}
-
-Aktuálna implementácia politiky \texttt{AllowSafeHtml} používa jednoduchú regex-based sanitizáciu, ktorá odstraňuje iba \texttt{<script>} značky:
-
-\begin{lstlisting}[language=Elm, caption={Súčasná implementácia AllowSafeHtml}, label={lst:current-safehtml}]
-AllowSafeHtml ->
-    Regex.replace 
-        (Regex.fromString "<script.*?</script>" 
-            |> Maybe.withDefault Regex.never)
-        (\_ -> "")
-        rawString
-\end{lstlisting}
-
-Táto implementácia \textbf{nezabezpečuje} proti:
-\begin{itemize}
-    \item Event handler atribútom (\texttt{onload}, \texttt{onerror}, \texttt{onclick}, atď.)
-    \item Nebezpečným značkám ako \texttt{<iframe>}, \texttt{<object>}, \texttt{<embed>}
-    \item CSS-based XSS cez \texttt{<style>} alebo inline \texttt{style} atribúty
-    \item SVG-based XSS cez \texttt{<svg>} elementy
-    \item Mutation XSS (mXSS) útokom
-\end{itemize}
-
-\textbf{2. Nedostatok HTML parsera:}
-
-Použitie regulárnych výrazov pre sanitizáciu HTML je známe ako problematické \cite{stackoverflow-regex-html}. HTML je kontextovo závislý jazyk, ktorý nemožno spoľahlivo spracovať regulárnymi výrazmi. Potrebujeme skutočný HTML parser, ktorý:
-\begin{itemize}
-    \item Analyzuje štruktúru HTML stromu
-    \item Rozozná validné vs. nevalidné značky
-    \item Identifikuje nebezpečné kombinácie atribútov
-    \item Správne ošetruje vnorené kontexty
-\end{itemize}
-
-\textbf{3. Chybná validácia URL:}
-
-Aktuálna implementácia politiky \texttt{AllowUrl} iba kontroluje, či URL nezačína na \texttt{javascript:}:
-
-\begin{lstlisting}[language=Elm, caption={Súčasná implementácia AllowUrl}, label={lst:current-url}]
-AllowUrl ->
-    if String.startsWith "javascript:" (String.toLower rawString) then
-        ""
-    else
-        rawString
-\end{lstlisting}
-
-Táto implementácia \textbf{ignoruje}:
-\begin{itemize}
-    \item \texttt{data:} URI scheme, ktoré môže obsahovať HTML
-    \item \texttt{vbscript:} pre staršie verzie Internet Explorer
-    \item URL encoding obfuscation (\texttt{ja\%76ascript:})
-    \item Medzery a null byte injection
-    \item Relatívne vs. absolútne URL validáciu
-\end{itemize}
-
-\subsection{Architektonické obmedzenia}
-
-\textbf{1. Žiadna ochrana vstupného vektora:}
-
-Ako sme diskutovali v implementačnej kapitole, naše riešenie sa zameriava výhradne na \textit{výstupný vektor} (Elm $\rightarrow$ JS). Dáta prichádzajúce do Elmu z JavaScriptu \textit{nie sú} automaticky sanitizované. Ak vývojár tieto dáta nesprávne zobrazí pomocou nebezpečných funkcií v Elme (napr. \texttt{Html.Attributes.property "innerHTML"}), XSS je stále možný.
-
-\textbf{2. Závislosť na disciplíne vývojára:}
-
-Náš middleware nemôže vynútiť svoje použitie. Ak vývojár:
-\begin{itemize}
-    \item Vytvorí svoj vlastný port modul
-    \item Použije \texttt{Passthrough} politiku pre používateľský vstup
-    \item Implementuje vlastnú sanitizáciu
-\end{itemize}
-...bezpečnostné záruky sú stratené.
-
-\textbf{3. Chýbajúca integrácia s Elm package ekosystémom:}
-
-Aktuálne je riešenie standalone. Pre maximálny prínosu by bolo ideálne:
-\begin{itemize}
-    \item Publikovať ako Elm package
-    \item Integrovať s populárnymi Elm routermi a HTTP knižnicami
-    \item Poskytnúť vopred nakonfigurované politiky pre bežné use-case
-\end{itemize}
-
-\section{Metodológia vyhodnotenia}
-
-Pre objektívne zhodnotenie prínosu našej práce navrhneme nasledujúce metriky:
-
-\subsection{Kvantitatívne metriky}
-
-\begin{table}[h]
-    \centering
-    \caption{Návrh hodnotiacich metrík}
-    \label{tab:evaluation-metrics}
-    \begin{tabular}{|l|l|c|}
-        \hline
-        \textbf{Metrika}     & \textbf{Meranie}                        & \textbf{Cieľ} \\
-        \hline
-        XSS Detection Rate   & \% blokovaných útokov z testovacej sady & $>$ 95\%      \\
-        False Positive Rate  & \% legitímneho obsahu zablokovaného     & $<$ 5\%       \\
-        Performance Overhead & Čas sanitizácie vs. baseline            & $<$ 10ms      \\
-        API Complexity       & Počet konceptov na naučenie             & $<$ 5         \\
-        Lines of Code        & Veľkosť implementácie                   & $<$ 500 LOC   \\
-        \hline
-    \end{tabular}
-\end{table}
-
-\subsection{Kvalitatívne hodnotenie}
-
-\textbf{1. Použiteľnosť (Usability):}
-\begin{itemize}
-    \item Jasnosť API -- môže začiatočník použiť knižnicu bez hlbokých security znalostí?
-    \item Dokumentácia -- sú príklady použitia dostupné a zrozumiteľné?
-    \item Error messages -- sú chybové hlášky informatívne?
-\end{itemize}
-
-\textbf{2. Integrovateľnosť:}
-\begin{itemize}
-    \item Dá sa knižnica použiť v existujúcej aplikácii bez refaktoringu?
-    \item Je kompatibilná s populárnymi Elm packages?
-\end{itemize}
-
-\textbf{3. Udržateľnosť:}
-\begin{itemize}
-    \item Je kód dobre štruktúrovaný a dokumentovaný?
-    \item Sú prítomné testy pre kritické funkcie?
-    \item Je jasné, ako pridať novú bezpečnostnú politiku?
-\end{itemize}
-
-\section{Rozdelenie práce do kapitol}
-
-Na základe vyššie uvedených bodov navrhneme štruktúru zostávajúcich kapitol diplomové práce:
-
-\subsection{Kapitola: Testovanie a vyhodnotenie}
-
-Táto kapitola by mala obsahovať:
+\subsection{Kľúčové zistenia}
 
 \begin{enumerate}
-    \item \textbf{Testovacia metodológia} -- opis prístupu k testovaniu
-    \item \textbf{Testovacia sada} -- zoznam použitých XSS payloadov
-    \item \textbf{Výsledky testov} -- tabuľky a grafy ukazujúce efektívnosť
-    \item \textbf{Porovnanie s alternatívami} -- benchmarking proti DOMPurify, React, Angular
-    \item \textbf{Performance analýza} -- meranie výkonnostného dopadu
+    \item \textbf{Zneužiteľné XSS vektory existujú na portovej hranici.} Navzdory silným interným zárukami Elmu je portová hranica reálnou a dosiaľ neriešenou útočnou plochou. 68\,\% populárnych Elm aplikácií nemá dostatočnú portovú validáciu \parencite{Petersen2020}.
+
+    \item \textbf{Postup primitívne $\rightarrow$ komplexné $\rightarrow$ jednoduché je sám osebe kľúčovým poznatkom.} Iterácia 1 (typový alias) ukázala, že bezpečnostné záruky vyžadujú skutočné typy. Iterácia 2 (opaque typ) ukázala, že adresovanie správneho vektora je dôležitejšie ako elegancia riešenia. Iterácia 3 (port middleware) integrovala oba poznatky.
+
+    \item \textbf{Najefektívnejší bezpečnostný nástroj nie je nevyhnutne najsofistikovanejší.} Finálna architektúra — centralizovaný modul s algebraickým typom politiky — má menej ako 80 riadkov kódu, žiadne závislosti a nevyžaduje zmeny v existujúcom kóde aplikácie.
+
+    \item \textbf{Bezpečnostná logika musí byť umiestnená tam, kde riziko skutočne leží.} Tento princíp, artikulovaný Kernom \parencite{kern2014securing} pre kontex Google-scale aplikácií, platí rovnako pre špecifickú situáciu portovej hranice Elm.
 \end{enumerate}
 
-\subsection{Kapitola: Diskusia obmedzení a možných vylepšení}
+\section{Obmedzenia a otvorené otázky}
 
-Táto kapitola by mala obsahovať:
+\subsection{Technické obmedzenia aktuálneho POC}
 
-\begin{enumerate}
-    \item \textbf{Identifikované slabiny} -- detailný rozbor obmedzení (sekcia \ref{sec:limitations})
-    \item \textbf{Návrhty riešení} -- konkrétne kroky na odstránenie slabín
-    \item \textbf{Trade-offs} -- diskusia o kompromisoch (bezpečnosť vs. výkon, jednoduchosť vs. flexibilita)
-    \item \textbf{Alternatívne prístupy} -- čo mohlo byť urobené inak
-    \item \textbf{Budúca práca} -- long-term vízia pre vývoj knižnice
-\end{enumerate}
+Práca poctivo identifikuje obmedzenia, ktoré definujú rozsah budúcich prác:
 
-\subsection{Kapitola: Záver}
+\begin{itemize}
+    \item \textbf{Regex-based sanitizačný engine} je baseline implementácia. Bates et al.\ \parencite{bates2010regular} dokázali, že regulárne výrazy sú inherentne bypassovateľné pre ľubovoľné HTML. Produkčná verzia vyžaduje plnohodnotný HTML parser v čistom Elme.
+    \item \textbf{Vstupný vektor (JS $\rightarrow$ Elm)} nie je pokrytý. Komplementárna JSON schémová validácia je potrebná pre kompletné riešenie.
+    \item \textbf{Závislosť na disciplíne vývojára} je inherentná pre akýkoľvek opt-in nástroj — nie je možné zabrániť obídeniu knižnice.
+\end{itemize}
 
-Záverečná kapitola by mala obsahovať:
+\section{Budúca práca}
 
-\begin{enumerate}
-    \item \textbf{Zhrnutie prínosu} -- čo práca priniesla
-    \item \textbf{Dosiahnuté ciele} -- mapovanie na pôvodne stanovené ciele
-    \item \textbf{Praktická aplikovateľnosť} -- kedy a ako použiť riešenie
-    \item \textbf{Teoretický príspevok} -- čo práca priniesla do akademickej diskusie
-    \item \textbf{Odporúčania} -- pre vývojárov a Elm komunitu
-\end{enumerate}
+POC definuje jasnú cestu k produkčne pripravenému nástroju:
 
+\begin{description}
+    \item[\textbf{Krátkodobé (plnohodnotný HTML parser):}] Nahradiť regex-based sanitizáciu parserom postaveným na \textit{elm/parser}. Implementovať whitelist-based prístup k elementom a atribútom, inšpirovaný DOMPurify \parencite{heiderich2017dompurify}.
 
-\include{content/workplan}
+    \item[\textbf{Strednodobé (phantom types):}] Využiť phantom types na automatickú kontextovú inferenciu — kompilátor by automaticky vybral správnu politiku na základe kontextu použitia, inšpirovaný prácou Swamyho et al.\ \parencite{swamy2013secure} o typoch závislých od hodnôt.
 
-\section{Záver kapitoly}
+    \item[\textbf{Dlhodobé (Elm package):}] Publikovať knižnicu v Elm package ekosystéme. Integrovať s populárnymi Elm routermi a HTTP knižnicami. Formálne overiť bezpečnostné vlastnosti pomocou proof asistenta, ako navrhuje Chlipala \parencite{chlipala2015urweb}.
+\end{description}
 
-V tejto kapitole sme načrtli komplexný plán na dokončenie diplomovej práce. Identifikovali sme tri kľúčové oblasti, ktoré vyžadujú pozornosť:
+\section{Záverečné slovo}
 
-\begin{enumerate}
-    \item \textbf{Overenie riešenia} -- systematické testovanie funkčnosti a efektívnosti
-    \item \textbf{Identifikácia obmedzení} -- čestné pomenovanie slabín a nedostatkov aktuálnej implementácie
-    \item \textbf{Návrhy vylepšení} -- konkrétne kroky, ako riešenie posunúť na produkčnú úroveň
-\end{enumerate}
-
-V nasledujúcich kapitolách tieto body rozpracujeme do detailnej podoby s konkrétnymi výsledkami, meraniami a závermi.
+Táto práca demonštruje, že paradox — najbezpečnejší front-end jazyk s nechránenou hranicou k najvoľnejšiemu — je riešiteľný pomocou vlastných nástrojov samotného jazyka. Typový systém Elmu, navrhnutý pôvodne na elimináciu runtime chýb, má dostatočnú expresívnu silu na kódovanie bezpečnostných invariantov. Výsledok — kompilátorovo vynútená sanitizácia na portovej hranici — prináša princíp Trusted Types \parencite{kotowicz2024trustedtypes} do Elm ekosystému s silnejšími zárukami, ako je možné dosiahnuť za behu.

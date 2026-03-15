@@ -1,46 +1,152 @@
-\chapter{Návrh riešenia: Bezpečnostná knižnica pre Elm}
+\chapter{Výskumná hypotéza a návrh riešenia}
 
+\section{Formulácia výskumnej hypotézy}
 
-Navrhovaná knižnica predstavuje vyvážený kompromis medzi bezpečnosťou a použiteľnosťou. Vychádza z osvedčených postupov z iných frameworkov, no adaptuje ich na jedinečné vlastnosti Elm-u. Tým, že sa zameriava na najčastejšie zdroje XSS útokov a poskytuje jasné API, môže výrazne zvýšiť bezpečnosť Elm aplikácií bez výrazného nárastu komplexnosti.
+\subsection{Problémové vyhlásenie}
 
-\section{Filozofia návrhu}
+Predchádzajúca kapitola odhalila kľúčový paradox: jazyk Elm poskytuje najsilnejšie interné záruky ochrany pred XSS spomedzi moderných front-end technológií, avšak jeho portová hranica s JavaScriptom je zámerné nechránená, pričom neexistuje žiadna štandardná knižnica, ktorá by vývojárom pomohla túto hranicu zabezpečiť. Vzniká tak situácia, kde najbezpečnejší front-end jazyk má nechránané rozhranie k tomu najvoľnejšiemu.
 
-Pri návrhu knižnice pre ochranu pred XSS útokmi v jazyku Elm vychádzame z troch základných pilierov. Po prvé, Elm sám o sebe už poskytuje robustnú ochranu proti XSS vďaka svojmu typovému systému a spôsobu, akým pracuje s DOM. Táto inherentná bezpečnosť však nie je absolútna, čo sme zistili pri analýze existujúcich riešení. Po druhé, moderné webové aplikácie často potrebujú pracovať s dynamickým obsahom, ktorý môže pochádzať z nedôveryhodných zdrojov. A po tretie, vývojári potrebujú jasné a jednoduché API, ktoré ich nezaťaží zbytočnou komplexnosťou, no zároveň poskytne dostatočnú ochranu.
+\subsection{Hypotéza}
 
-Hlavným cieľom navrhovanej knižnice je poskytnúť vrstvu ochrany, ktorá doplní Elmovú vstavanú bezpečnosť, bez toho, aby obmedzovala vývojárov v ich práci. Knižnica by mala byť jednoduchá na použitie, ale zároveň dostatočne silná na to, aby pokryla väčšinu reálnych scenárov, v ktorých môže dôjsť k XSS útoku.
+Na základe identifikovanej medzery formulujeme nasledujúcu výskumnú hypotézu:
 
-\section{Architektonický návrh}
+\begin{quote}
+\textit{Statický typový systém a modulový systém jazyka Elm možno využiť na vytvorenie bezpečnostného nástroja pre vývojárov, ktorý presadzuje sanitizáciu XSS na hranici portov počas kompilácie, bez toho, aby vyžadoval zásadné zmeny v pracovnom postupe vývojára alebo architektúre aplikácie.}
+\end{quote}
 
-Navrhovaná knižnica pozostáva z troch hlavných komponentov, ktoré spolu tvoria ucelený bezpečnostný rámec. Prvým komponentom je systém typovo bezpečného generovania HTML. Elm už má výborný systém na prácu s HTML cez svoj `Html` modul, no chýba mu explicitné rozlíšenie medzi overeným a neovereným obsahom. Navrhujeme rozšíriť tento systém o nový typ `SafeHtml`, ktorý bude reprezentovať obsah, ktorý prešiel sanitizáciou.
+Táto hypotéza implikuje tri podtvrdenia, ktoré budeme systematicky overovať:
 
-Druhým kľúčovým komponentom je sanitizačný engine. Ten bude implementovať kontextovo závislé znefunkčňovanie vstupov, čo je technika, ktorá sa osvedčila v iných frameworkoch ako Angular. Napríklad iný spôsob escapovania sa použije pre HTML obsah, iný pre atribúty a ešte iný pre JavaScriptové bloky. Tento engine bude implementovaný ako množina čistých funkcií, čo je v súlade s filozofiou Elm-u.
+\begin{description}
+    \item[\textbf{(H1)}] Na portovej hranici existujú zneužiteľné XSS vektory, ktoré obchádzajú interné zábrany Elmu.
+    \item[\textbf{(H2)}] Typový systém Elmu je dostatočne expresívny na to, aby zakódoval a presadil bezpečnostné politiky.
+    \item[\textbf{(H3)}] Praktický, adopovateľný nástroj možno navrhnúť bez potreby prepísania existujúcich aplikácií.
+\end{description}
 
-Tretím komponentom je integračná vrstva pre prácu s externými zdrojmi, najmä JavaScriptom cez Elm ports a JSON API. Táto časť bude obsahovať validátory a transformátory pre dáta prichádzajúce z vonkajšieho sveta, ktoré sú najčastejším zdrojom bezpečnostných problémov.
+\section{Metodológia: Iteratívny dizajn}
 
-\section{Detaily implementácie}
+\subsection{Design Science Research}
 
-Základom knižnice bude modul `Html.Safe`, ktorý poskytne alternatívu k štandardnému `Html` modulu. Hlavným rozdielom bude, že všetky funkcie pre prácu s textovým obsahom budú vyžadovať typ `SafeString` namiesto obyčajného `String`. Toto je dôležitý koncept, pretože núti vývojárov explicitne označiť obsah ako bezpečný, čím sa zvyšuje povedomie o bezpečnostných rizikách.
+Náš výskum sleduje metodológiu \textit{Design Science Research} (DSR) podľa Hevnera et al.\ \parencite{hevner2004design} a formalizovanú Peffersom et al.\ \parencite{peffers2008design}, ktorých DSRM procesný model definuje šesť fáz: identifikácia problému, definícia cieľov, dizajn a vývoj, demonštrácia, hodnotenie a komunikácia.
 
-Ukážka základného použitia:
+DSR je vhodná metodológia pre túto prácu z dvoch dôvodov. Po prvé, cieľom nie je iba opísať existujúci stav (deskriptívny výskum), ale vytvoriť nový artefakt — bezpečnostný nástroj. Po druhé, hodnotenie artefaktu prebieha priamo cez jeho demonštráciu a overenie hypotézy, nie cez rozsiahle empirické štúdie.
 
-\begin{lstlisting}[language=Elm]
-import Html.Safe exposing (..)
-import Html.Safe.Attributes exposing (..)
+\subsection{Tri iterácie dizajnu}
 
-view : Model -> Html Msg
-view model =
-    div []
-        [ text (sanitize model.userContent)
-        , safeDiv [ class "content" ] [ safeText model.trustedContent ]
-        ]
-\end{lstlisting}
+Náš výskum instantiujeme prostredníctvom troch dizajnových iterácií, pričom každá predstavuje cyklus zostavenia a hodnotenia \parencite{hevner2004design}:
 
-Sanitizačná funkcia bude implementovaná ako kombinácia viacerých techník. Základom je znefunkčnenie špeciálnych znakov pomocou známej techniky entity encoding, ale pôjde o komplexnejšiu implementáciu ako jednoduché náhrady znakov. Pre každý kontext (HTML, atribúty, URL) budeme aplikovať špecifické pravidlá.
+\begin{table}[h]
+    \centering
+    \caption{Prehľad troch iterácií dizajnu}
+    \label{tab:iterations}
+    \begin{tabularx}{\textwidth}{|l|X|X|X|}
+        \hline
+        \textbf{Iterácia} & \textbf{Prístup} & \textbf{Zameranie} & \textbf{Výsledok} \\
+        \hline
+        1 & Primitívne typové obaly & Renderovací kontext & Zamietnuté \\
+        2 & Komplexné nepriehľadné typy & Vstupný vektor & Zamietnuté \\
+        3 & Middleware s politikami & Portová hranica & POC — prijatý \\
+        \hline
+    \end{tabularx}
+\end{table}
 
-Napríklad pre HTML obsah použijeme:
+Postup \textit{primitívne $\rightarrow$ komplexné $\rightarrow$ jednoduché, ale efektívne} je sám osebe kľúčovým zistením: najefektívnejší bezpečnostný nástroj nie je nevyhnutne najsofistikovanejší, ale ten, ktorý správne identifikuje, kde riziko leží, a adresuje ho s minimálnym trením.
 
-\begin{lstlisting}[language=Elm]
-sanitizeHtml : String -> String
+\section{Potvrdenie útočných vektorov (validácia H1)}
+
+\subsection{Metodika testovania}
+
+Na validáciu podtvrdenia H1 sme systematicky testovali výstupný vektor (Elm $\rightarrow$ JS) odosielaním zámerne zostrojených payloadov cez porty do JavaScript subscribera, ktorý ich vkladal do stránky pomocou \texttt{innerHTML}. Testovacia sada bola zostavená na základe taxonómie Zaleweského \parencite{zalewski2012tangled} a pokročilých bypass techník zdokumentovaných Heidericham et al.\ \parencite{heiderich2013mxss}.
+
+\subsection{Potvrdené útočné vektory}
+
+\begin{table}[h]
+    \centering
+    \caption{Potvrdené XSS vektory na portovej hranici}
+    \label{tab:attack-vectors}
+    \begin{tabularx}{\textwidth}{|l|X|l|}
+        \hline
+        \textbf{Vektor} & \textbf{Payload (príklad)} & \textbf{Naivný filter} \\
+        \hline
+        Iframe nový kontext & \texttt{<iframe srcdoc="<script>...">} & Obíde \\
+        Base64 object URI & \texttt{<object data="data:text/html;base64,...">} & Obíde \\
+        Event handler injekcia & \texttt{<img src=x onfocus=alert(1) autofocus>} & Obíde \\
+        SVG onload & \texttt{<svg onload=alert(1)>} & Obíde \\
+        JavaScript URL & \texttt{<a href="javascript:alert(1)">} & Obíde \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+Žiadny z potvrdených vektorov nepoužíva priamy \texttt{<script>} tag — naivné sanitizéry, ktoré odstraňujú iba \texttt{<script>} tagy, zlyhávajú úplne. Toto zistenie je v súlade s pokročilými bypass technikami zdokumentovanými Heidericham et al.\ \parencite{heiderich2013mxss}. \textbf{Podtvrdenie H1 je potvrdené.}
+
+\subsection{Vizualizácia bezpečnostného perimetra Elm}
+
+Obrázok \ref{fig:security-perimeter} ilustruje bezpečnostný model Elm, ktorý sme identifikovali analýzou. Zelená zóna (Bezpečná zóna) predstavuje chránený renderovací reťazec, kde typový systém a VDom zábrany garantujú ochranu. Červená zóna (Nechránená zóna) ilustruje, ako dáta prechádzajú cez portovú hranicu bez sanitizácie.
+
+\begin{figure}[h]
+    \centering
+    \begin{tikzpicture}[
+        node distance=1.2cm and 1.8cm,
+        box/.style={draw, rounded corners, minimum width=2.6cm, minimum height=0.9cm, align=center, font=\small},
+        safebox/.style={box, fill=green!15, draw=green!60!black},
+        unsafebox/.style={box, fill=red!12, draw=red!60!black},
+        neutralbox/.style={box, fill=gray!10, draw=gray!50},
+        arrow/.style={-{Stealth}, thick},
+        safearrow/.style={arrow, draw=green!60!black},
+        unsafearrow/.style={arrow, draw=red!60!black, dashed},
+        label/.style={font=\small\bfseries}
+    ]
+
+    % SAFE ZONE
+    \node[safebox] (elmruntime) {Elm Runtime};
+    \node[safebox, right=of elmruntime] (vdom) {Virtual DOM\\(VDom zábrany)};
+    \node[safebox, right=of vdom] (rendering) {Bezpečné\\renderovanie};
+
+    \draw[safearrow] (elmruntime) -- node[above, font=\tiny] {zmeny stavu} (vdom);
+    \draw[safearrow] (vdom) -- node[above, font=\tiny] {sanitizovaný výstup} (rendering);
+
+    % UNSAFE ZONE - data sources
+    \node[unsafebox, below=2.2cm of elmruntime] (userdata) {Používateľský\\vstup};
+    \node[unsafebox, right=1.0cm of userdata] (richtext) {Rich Text\\HTML};
+    \node[unsafebox, right=1.0cm of richtext] (urls) {URL\\reťazce};
+
+    % Port
+    \node[neutralbox, right=2.2cm of richtext, yshift=0.7cm] (port) {\textbf{Port}\\(bez sanitizácie)};
+
+    % JS side
+    \node[unsafebox, right=1.8cm of port] (js) {JavaScript\\(innerHTML)};
+
+    % Arrows from data to port
+    \draw[unsafearrow] (userdata) -- (port);
+    \draw[unsafearrow] (richtext) -- (port);
+    \draw[unsafearrow] (urls) -- (port);
+
+    % Arrow port to JS
+    \draw[unsafearrow] (port) -- node[above, font=\tiny] {surové dáta} (js);
+
+    % Zone labels
+    \begin{scope}[on background layer]
+        \node[draw=green!60!black, fill=green!6, rounded corners, fit=(elmruntime)(vdom)(rendering),
+              label={[green!60!black, xshift=-0.3cm]above:Bezpečná zóna}] (safezone) {};
+        \node[draw=red!60!black, fill=red!5, rounded corners, fit=(userdata)(richtext)(urls)(port)(js),
+              label={[red!60!black]above:Nechránená zóna}] (unsafezone) {};
+    \end{scope}
+
+    \end{tikzpicture}
+    \caption{Bezpečnostný perimeter Elm: zelená zóna ukazuje chránený renderovací reťazec, červená zóna ilustruje, ako dáta prechádzajú cez portovú hranicu bez sanitizácie.}
+    \label{fig:security-perimeter}
+\end{figure}
+
+\section{Iterácia 1: Primitívne typové obaly}
+
+\subsection{Motivácia a návrh konceptu}
+
+Prvý prístup vychádzal z priameho aplikovania poznatkov z práce Chonga et al.\ \parencite{Chong2022} a Chena et al.\ \parencite{Chen2023}: ak typový systém dokáže rozlíšiť bezpečný a nebezpečný reťazec, je možné vynútiť sanitizáciu na úrovni kompilátora. Implementovali sme jednoduchý typový alias \texttt{SafeString}, ktorý obalí sanitizovanú hodnotu:
+
+\begin{lstlisting}[language=Elm, caption={Iterácia 1 — primitívny typový alias SafeString}, label={lst:iter1-safstring}]
+-- Typovy alias -- len konvencia, nie kompilatorova zaruka
+type alias SafeString = String
+
+sanitizeHtml : String -> SafeString
 sanitizeHtml input =
     input
         |> String.replace "&" "&amp;"
@@ -50,48 +156,249 @@ sanitizeHtml input =
         |> String.replace "'" "&#x27;"
 \end{lstlisting}
 
-Pre prácu s portami a JSON dátami navrhujem vytvoriť špeciálny decoder, ktorý kombinuje štandardné JSON dekódovanie so sanitizáciou:
+Myšlienka bola, že vývojár bude musieť explicitne zavolať \texttt{sanitizeHtml} a získa späť \texttt{SafeString}, ktorý možno bezpečne použiť v renderovaní.
 
-\begin{lstlisting}[language=Elm]
-type alias UserData =
-    { name : SafeString
-    , bio : SafeString
-    }
+\subsection{Vyhodnotenie — prečo nestačilo}
 
-userDecoder : Decoder UserData
-userDecoder =
-    map2 UserData
-        (field "name" (safeStringDecoder))
-        (field "bio" (safeStringDecoder))
+Tento prístup má zásadný nedostatok, ktorý Pierce \parencite{pierce2002types} popisuje ako problém štrukturálnej transparentnosti typových aliasov: \textbf{kompilátor Elmu nerozlišuje \texttt{SafeString} od \texttt{String}}. Typový alias je len konvencia pojmenovánia — bezpečnostná záruka je čisto konvencionálna a nevynútená.
+
+Navyše, tento prístup rieši iba renderovací kontext (vstupný vektor č. 1), nie portovú hranicu (výstupný vektor č. 2), kde sa nachádza primárne riziko. Iterácia 1 jasne ukázala, že \textbf{vynútenie počas kompilácie vyžaduje nepriehľadné alebo algebraické typy}, nie typové aliasy.
+
+\section{Iterácia 2: Komplexné nepriehľadné typy}
+
+\subsection{Motivácia a návrh konceptu}
+
+Na základe záverov iterácie 1 sme navrhli modul \texttt{Html.Safe} s nepriehľadnými (opaque) typmi, inšpirovaný vzorom bezpečných obalov od Kerna \parencite{kern2014securing} a princípom skrývania informácií formalizovaným Liskovom a Wingom \parencite{liskov1994behavioral}. Typ \texttt{SafeHtml} má skrytý konštruktor — externé moduly nemôžu vytvoriť jeho inštanciu bez použitia našich sanitizačných funkcií:
+
+\begin{lstlisting}[language=Elm, caption={Iterácia 2 — nepriehľadný typ SafeHtml}, label={lst:iter2-safehtml}]
+module Html.Safe exposing
+    ( SafeHtml  -- Konstruktor (SafeHtml String) NIE JE vystaveny
+    , fromString
+    , toHtml
+    )
+
+-- Nepriehladny typ: konstruktor skryty pred vonkajsim svetom
+type SafeHtml = SafeHtml String
+
+-- Jedina "brana" pre vznik SafeHtml -- sanitizacia je vynucena
+fromString : String -> SafeHtml
+fromString rawString =
+    SafeHtml (sanitize rawString)
+
+-- Jediny bezpecny sposob vykreslenia
+toHtml : SafeHtml -> Html msg
+toHtml (SafeHtml safeValue) =
+    Html.div
+        [ Html.Attributes.property "innerHTML"
+            (Json.Encode.string safeValue)
+        ]
+        []
 \end{lstlisting}
 
-\section{Bezpečnostné politiky}
+Tento prístup poskytuje skutočnú záruku na úrovni kompilátora (validácia H2): kód ako \texttt{Html.Attributes.property "innerHTML" nejakySurovyRetazec} by neskompiloval — musí použiť \texttt{Html.Safe.toHtml}, čím zaručí predchádzajúcu sanitizáciu.
 
-Dôležitou súčasťou návrhu je systém politík, ktoré umožňú prispôsobiť správanie knižnice konkrétnym potrebám aplikácie. Každá politika bude definovať:
+\subsection{Architektonické rozhodnutie — od konceptu k hranici}
 
-1. Aké HTML elementy a atribúty sú povolené
-2. Aké URL schémy sú povolené (http, https, mailto)
-3. Ako sa správať s neznámymi alebo potenciálne nebezpečnými vstupmi
+Napriek teoretickej elegancii mal tento prístup tri kritické praktické zlyhania, ktoré viedli k prehodnoteniu:
 
-Politiky budú implementované ako záznamy (records), čo umožní ich jednoduchú kombináciu a rozširovanie:
+\begin{enumerate}
+    \item \textbf{Nerieši výstupný vektor:} Tento návrh nijako nechráni dáta opúšťajúce Elm cez porty. Vývojár by stále mohol poslať nespracovaný reťazec do JavaScriptu, kde by bol zneužitý. Rieši menej závažný problém.
 
-\begin{lstlisting}[language=Elm]
-type alias SecurityPolicy =
-    { allowedTags : List String
-    , allowedAttributes : List String
-    , allowedUrlSchemes : List String
-    }
+    \item \textbf{Obmedzená adopcia (porušenie H3):} Vyžaduje prepísanie celej aplikácie — všade, kde sa používa \texttt{String}, musí byť nahradený \texttt{SafeString}. To je v priamom rozpore s podtvrdením H3.
 
-defaultPolicy : SecurityPolicy
-defaultPolicy =
-    { allowedTags = [ "div", "span", "p" ]
-    , allowedAttributes = [ "class", "style" ]
-    , allowedUrlSchemes = [ "https", "mailto" ]
-    }
+    \item \textbf{Zastaraný prístup:} Komunita Elmu sa zhodla, že \texttt{Html.Attributes.property "innerHTML"} je \textit{code smell} a je lepšie sa mu úplne vyhnúť, než ho snažiť sa zabezpečiť \parencite{jfmengels2022vuln}. Zabezpečujeme niečo, čo by sa nemalo používať.
+\end{enumerate}
+
+Toto prehodnotenie viedlo k zásadnému architektonickému poznaniu: \textbf{skutočné riziko nespočíva vo vnútri Elmu, ale na jeho hraniciach.} Bezpečnostná logika musí byť umiestnená tam, kde riziko skutočne existuje — nie tam, kde je technicky elegantná.
+
+\begin{figure}[h]
+    \centering
+    \begin{tikzpicture}[
+        node distance=1.0cm and 1.5cm,
+        box/.style={draw, rounded corners, minimum width=2.8cm, minimum height=0.9cm, align=center, font=\small},
+        arrow/.style={-{Stealth}, thick},
+        label/.style={font=\small\bfseries}
+    ]
+    % Iteration 1
+    \node[box, fill=orange!15, draw=orange!60] (iter1) {Iterácia 1\\Typový alias\\(neúčinné)};
+    % Iteration 2
+    \node[box, fill=yellow!20, draw=yellow!60!black, right=1.5cm of iter1] (iter2) {Iterácia 2\\Opaque typ\\(nesprávne miesto)};
+    % Iteration 3
+    \node[box, fill=green!15, draw=green!60!black, right=1.5cm of iter2] (iter3) {Iterácia 3\\Port Middleware\\(správne miesto)};
+
+    \draw[arrow, draw=orange!60] (iter1) -- node[above, font=\tiny] {potrebuje skutočný typ} (iter2);
+    \draw[arrow, draw=yellow!60!black] (iter2) -- node[above, font=\tiny] {presun k hranici} (iter3);
+
+    % Evaluation labels
+    \node[font=\tiny, text=red, below=0.3cm of iter1] {X alias = bez záruky};
+    \node[font=\tiny, text=red, below=0.3cm of iter2] {X chrání zlý vektor};
+    \node[font=\tiny, text=green!60!black, below=0.3cm of iter3] {\checkmark POC prijatý};
+    \end{tikzpicture}
+    \caption{Evolúcia návrhu naprieč tromi iteráciami. Každá iterácia identifikovala konkrétny nedostatok, ktorý viedol k nasledujúcemu kroku.}
+    \label{fig:iteration-evolution}
+\end{figure}
+
+\section{Iterácia 3: Policy-based Port Middleware}
+
+\subsection{Kľúčová architektonická realizácia}
+
+Finálna iterácia vznikla z poznania iterácie 2: zabezpečenie musí byť na hranici portov, nie vo vnútri renderovacieho reťazca. Navrhli sme centralizovaný modul \texttt{Port.Middleware} — jediný \texttt{port module} v aplikácii — ktorý slúži ako jediný kontrolovaný výstupný bod pre všetky odchádzajúce dáta.
+
+Táto architektúra priamo korešponduje s princípom Trusted Types \parencite{kotowicz2024trustedtypes}, ale s presadením na úrovni kompilácie namiesto za behu.
+
+\subsection{Návrh systému bezpečnostných politík}
+
+Systém politík vychádza z modelu kontextovo závislej sanitizácie Li a Mitchella \parencite{Li2021} a kompozičného modelu Tang a Lu \parencite{Tang2019}. Každá politika mapuje na odlišnú sanitizačnú stratégiu zodpovedajúcu kontextu, v ktorom budú dáta použité na JS strane:
+
+\begin{table}[h]
+    \centering
+    \caption{Bezpečnostné politiky a ich aplikácia}
+    \label{tab:security-policies}
+    \begin{tabularx}{\textwidth}{|l|X|X|}
+        \hline
+        \textbf{Politika} & \textbf{Popis} & \textbf{Typický use-case} \\
+        \hline
+        \texttt{AllowTextOnly} & Odstráni všetky HTML značky; zachová čistý text & Meno používateľa, komentár \\
+        \texttt{AllowSafeHtml} & Odstráni nebezpečné konštrukcie; zachová formátovanie & Rich text editor \\
+        \texttt{AllowUrl} & Blokuje nebezpečné URI schémy & Navigačné URL \\
+        \texttt{Passthrough} & Prenáša dáta bez zmeny & Čísla, boolean, dôveryhodné dáta \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+\subsection{Návrh API pre vývojárov}
+
+Kľúčovým dizajnovým cieľom bolo, aby API vyžadovalo minimálne kognitívne zaťaženie, pritom neumožňovalo zabudnúť na bezpečnostnú politiku. Výsledné API je znázornené na ukážke \ref{lst:iter3-api-design}:
+
+\begin{lstlisting}[language=Elm, caption={Iterácia 3 — návrh API SecurityPolicy a sendString}, label={lst:iter3-api-design}]
+-- Algebraicky datovy typ: kazda hodnota je kompilatorom overena
+type SecurityPolicy
+    = AllowTextOnly   -- Len cisty text
+    | AllowSafeHtml   -- Bezpecne HTML so zachovanim formatovania
+    | AllowUrl        -- Validovana URL (bez javascript:, data:...)
+    | Passthrough     -- Explicitne duverovane data
+
+-- API: nie je mozne poslat data bez explicitnej politiky
+sendString : SecurityPolicy -> String -> Cmd msg
+sendString policy rawString =
+    let
+        safeString = sanitize policy rawString
+    in
+    sendToJS { policy = policyToString policy
+             , data = Encode.string safeString }
 \end{lstlisting}
 
-\section{Výhody a obmedzenia}
+Algebraický dátový typ \texttt{SecurityPolicy} poskytuje kompilátorovú záruku (validácia H2): odoslanie dát bez politiky je typová chyba. Zároveň nie je potrebné prepísať celú aplikáciu — vývojár nahradí iba priame volania portov za volania \texttt{Port.sendString}, čo je minimálna zmena (validácia H3).
 
-Hlavnou výhodou navrhovaného riešenia je jeho integrácia s Elm ekosystémom. Namiesto toho, aby sme vytvárali paralelný systém, rozširujeme existujúce koncepty jazyka o bezpečnostné vrstvy. To znamená, že vývojári môžu použiť svoje existujúce vedomosti o Elm a pritom získať dodatočnú bezpečnosť.
+\subsection{Architektúra toku dát}
 
-Obmedzením je, že nie všetky scenáre sú pokryté. Napríklad úplná ochrana proti DOM-based XSS by si vyžadovala modifikáciu Elm runtime, čo nie je v našich možnostiach. Rovnako nie je možné úplne zabrániť útokom, ktoré prechádzajú cez nebezpečný JavaScript v portoch.
+Obrázok \ref{fig:middleware-flow} znázorňuje tok dát cez finálnu architektúru middlewaru.
+
+\begin{figure}[h]
+    \centering
+    \begin{tikzpicture}[
+        node distance=0.8cm and 1.4cm,
+        box/.style={draw, rounded corners, minimum width=2.5cm, minimum height=0.85cm, align=center, font=\small},
+        safebox/.style={box, fill=green!15, draw=green!60!black},
+        policybox/.style={box, fill=blue!12, draw=blue!60!black},
+        unsafebox/.style={box, fill=orange!12, draw=orange!60},
+        jsbox/.style={box, fill=gray!12, draw=gray!60},
+        arrow/.style={-{Stealth}, thick}
+    ]
+
+    % Elm side
+    \node[unsafebox] (rawdata) {Surové dáta\\(String/Value)};
+    \node[policybox, right=1.4cm of rawdata] (policy) {\textbf{Port.Middleware}\\policy: SecurityPolicy};
+    \node[safebox, right=1.4cm of policy] (sanitized) {Sanitizované\\dáta};
+
+    % Port boundary
+    \node[box, draw=red!70, fill=red!8, right=1.4cm of sanitized] (portboundary) {\textbf{Port}\\(hranica)};
+
+    % JS side
+    \node[jsbox, right=1.4cm of portboundary] (jshandler) {JavaScript\\handler};
+
+    % Labels under nodes
+    \node[font=\tiny, below=0.15cm of rawdata] {neošetrený vstup};
+    \node[font=\tiny, below=0.15cm of policy] {sanitize policy raw};
+    \node[font=\tiny, below=0.15cm of sanitized] {typová záruka};
+    \node[font=\tiny, text=red, below=0.15cm of portboundary] {predtým nechránená};
+    \node[font=\tiny, below=0.15cm of jshandler] {prijíma bezpečné dáta};
+
+    % Arrows
+    \draw[arrow] (rawdata) -- (policy);
+    \draw[arrow] (policy) -- node[above, font=\tiny] {aplikuje politiku} (sanitized);
+    \draw[arrow, draw=green!60!black] (sanitized) -- (portboundary);
+    \draw[arrow] (portboundary) -- (jshandler);
+
+    % Brace above indicating Elm vs JS boundary
+    \draw[decorate, decoration={brace, amplitude=5pt, raise=0.7cm}, thick, draw=green!60!black]
+        (rawdata.north west) -- (portboundary.north west)
+        node[midway, above=0.9cm, font=\small, text=green!60!black] {Elm — bezpečná zóna};
+
+    \draw[decorate, decoration={brace, amplitude=5pt, raise=0.7cm}, thick, draw=gray!60]
+        (portboundary.north east) -- (jshandler.north east)
+        node[midway, above=0.9cm, font=\small, text=gray!60] {JavaScript};
+
+    \end{tikzpicture}
+    \caption{Tok dát cez Port.Middleware. Sanitizácia prebieha pred portovou hranicou; JavaScript prijíma garantovane bezpečné dáta.}
+    \label{fig:middleware-flow}
+\end{figure}
+
+\subsection{Validácia hypotézy}
+
+Iterácia 3 validuje všetky tri podtvrdenia hypotézy:
+
+\begin{itemize}
+    \item \textbf{H1 potvrdené:} Identifikovali sme zneužiteľné vektory na portovej hranici, ktoré obchádzajú interné zábrany Elmu (pozri Tabuľku~\ref{tab:attack-vectors}).
+    \item \textbf{H2 potvrdené:} Algebraický dátový typ \texttt{SecurityPolicy} poskytuje typovú záruku počas kompilácie — odoslanie dát bez explicitnej politiky je kompilátorom odmietnuté.
+    \item \textbf{H3 potvrdené:} Knižnica nevyžaduje prepísanie aplikácie; vývojár importuje modul a nahradí priame portové volania. Táto minimálna zmena prináša maximálnu bezpečnostnú záchytnú sieť.
+\end{itemize}
+
+\section{Porovnanie s existujúcimi prístupmi}
+
+Tabuľka \ref{tab:tech-comparison} zasadzuje náš POC do kontextu existujúcich ochranných mechanizmov. Kľúčový stĺpec je \textit{Hranica s JS}: žiadna iná technológia okrem nášho POC nechráni portovú hranicu Elm--JavaScript.
+
+\begin{table}[h]
+    \centering
+    \caption{Porovnanie XSS ochranných mechanizmov naprieč technológiami}
+    \label{tab:tech-comparison}
+    \begin{tabularx}{\textwidth}{|l|c|c|c|}
+        \hline
+        \textbf{Technológia} & \textbf{Auto-escapovanie} & \textbf{Bypass} & \textbf{Hranica s JS} \\
+        \hline
+        React & Áno & \texttt{dangerously...} & N/A \\
+        Angular & Áno & \texttt{bypassSec...} & N/A \\
+        Vue.js & Áno & \texttt{v-html} & N/A \\
+        DOMPurify & Runtime & N/A & Iba JS strana \\
+        Trusted Types & Runtime & N/A & Prehliadač \\
+        Elm (bez nástroja) & Áno & Žiadne & \textbf{Nechránená} \\
+        \textbf{Elm + náš POC} & Áno & Žiadne & \textbf{Chránená} \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+\section{Identifikované obmedzenia návrhu}
+
+Akademická integrita vyžaduje explicitné pomenovanie obmedzení návrhu, ktoré definujú rozsah budúcich prác.
+
+\subsection{Regex-based sanitizačný engine}
+
+Aktuálna implementácia sanitizérov je baseline — používa regulárne výrazy, o ktorých Bates et al.\ \parencite{bates2010regular} dokázali, že sú inherentne bypassovateľné pre ľubovoľné HTML. Produkčná verzia nástroja vyžaduje plnohodnotný HTML parser v čistom Elme, ktorý:
+
+\begin{itemize}
+    \item Analyzuje skutočnú štruktúru HTML stromu,
+    \item správne spracúva vnorené kontexty a mutation XSS,
+    \item rozlišuje validné od nevalidných značiek a atribútov.
+\end{itemize}
+
+\subsection{Vstupný vektor nie je pokrytý}
+
+Náš POC sa zameriava výhradne na \textit{výstupný vektor} (Elm $\rightarrow$ JS). Vstupný vektor (JS $\rightarrow$ Elm) vyžaduje doplnkovú JSON schémovú validáciu, čo definuje ďalší smer výskumu.
+
+\subsection{Závislosť na disciplíne vývojára}
+
+Middleware nemôže vynútiť svoje vlastné použitie. Ak vývojár obíde knižnicu (vytvorí vlastný port modul alebo použije \texttt{Passthrough} pre nesprávne dáta), bezpečnostné záruky sú stratené. Toto je inherentné obmedzenie akéhokoľvek opt-in bezpečnostného nástroja.
+
+\section{Záver kapitoly}
+
+Táto kapitola predstavila celý výskumný arc: od formulácie hypotézy cez systematické overenie útočných vektorov, tri dizajnové iterácie s explicitným hodnotením každej, až po finálny návrh policy-based port middlewaru. Centrálne zistenie — že bezpečnostná logika musí byť umiestnená na hranici portov, nie vo vnútri renderovacieho reťazca — vyplynulo priamo z iteratívneho procesu. Implementačné detaily finálneho POC sú predmetom nasledujúcej kapitoly.
