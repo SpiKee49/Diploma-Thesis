@@ -627,62 +627,6 @@ Prehliadače implementujú vstavané XSS filtre, ale ich účinnosť je obmedzen
   \item Nie je špecificky zameraný na XSS
 \end{itemize}
 
-\section{Ekonomický a organizačný dopad XSS}
-
-\subsection{Náklady na únik dát}
-
-Priemerné náklady na únik dát podľa IBM Security \parencite{ibm2023databreach}:
-
-\begin{itemize}
-  \item \textbf{Globálny priemer:} \$4.24M na incident
-  \item \textbf{Zdravotníctvo:} \$9.23M (najvyššie)
-  \item \textbf{Finančný sektor:} \$5.72M
-  \item \textbf{Technológie:} \$4.97M
-  \item \textbf{Retail:} \$3.28M
-\end{itemize}
-
-\textbf{Rozdelenie nákladov:}
-\begin{itemize}
-  \item Detekcia a eskalácia: 29\,\%
-  \item Notifikácia: 7\,\%
-  \item Reakcia po incidente: 27\,\%
-  \item Strata podnikania: 37\,\%
-\end{itemize}
-
-\subsection{GDPR a regulačné pokuty}
-
-Podľa GDPR \parencite{gdpr2016regulation} môžu byť firmy pokutované až:
-\begin{itemize}
-  \item €20M alebo 4\,\% globálneho ročného obratu (čo je vyššie)
-  \item British Airways: £20M pokuta za XSS únik v roku 2018 \parencite{britishairways2018}
-  \item Marriott: £18.4M za únik dát
-\end{itemize}
-
-\textbf{Dodatočné náklady podľa štúdie Forrester \parencite{forrester2022security}:}
-\begin{itemize}
-  \item Strata dôvery zákazníkov: 31\,\% pokles transakčného objemu
-  \item Strata brand value: priemerne 8\,\% pokles trhovej kapitalizácie
-  \item Právne náklady: priemerne \$1.2M
-  \item Zvýšenie insurance premiums: 20-50\,\%
-\end{itemize}
-
-\subsection{ROI preventívnych opatrení}
-
-Gartner \parencite{gartner2023security} odhaduje návratnosť investícií do preventívnych bezpečnostných opatrení:
-
-\begin{itemize}
-  \item \textbf{Náklady na prevenciu:} \$200K-\$500K ročne (stredná firma)
-        \begin{itemize}
-          \item Bezpečnostné školenia vývojárov
-          \item SAST/DAST nástroje
-          \item Bezpečnostné code reviews
-          \item Penetračné testovanie
-        \end{itemize}
-
-  \item \textbf{Úspory:} \$2M-\$5M (pri prevencii jedného major incidentu)
-  \item \textbf{ROI:} 4:1 až 10:1
-\end{itemize}
-
 \section{Prečo je XSS stále problém?}
 
 Napriek viac ako 20 rokom povedomia zostáva XSS jednou z top 3 zraniteľností \parencite{owasp2021top10}. Prečo?
@@ -744,28 +688,6 @@ element.innerHTML = userData; // XSS!
 
 // Namiesto bezpecneho:
 element.textContent = userData;
-\end{lstlisting}
-
-\subsection{Tlak na rýchly delivery}
-
-Typický vývojový proces:
-
-\begin{lstlisting}[language=JavaScript, caption={Komentar v JavaScript kode}, label={lst:koment-r-v-javascript-k-de-55}]
-// Sprint planovanie:
-"Musime to dodat do piatku!" 
-// → Bezpecnost: odlozena
-
-// Code review:
-"LGTM" (5-minutovy review)
-// → XSS: nenajdene
-
-// Testing:
-"Vsetky unit testy prechadzaju"
-// → Security tests: ziadne
-
-// Deploy:
-git push && deploy
-// → Security scan: preskoceny (lebo je pomaly)
 \end{lstlisting}
 
 \subsection{Závislosti tretích strán}
@@ -900,7 +822,7 @@ Analýza ukázala niekoľko kľúčových zistení:
 
 \textbf{4. Viacvrstvová obrana:} Žiadna jednotlivá technika nie je dostatočná. Efektívna obrana kombinuje overovanie vstupov, kódovanie výstupov, CSP \parencite{weichselbaum2016csp}, súbory cookie Iba-HTTP \parencite{west2016samesite} a postupy bezpečného kódovania.
 
-\textbf{5. Ekonomický vplyv:} XSS nie je iba technický problém, ale má vážne obchodné dôsledky s priemernými nákladmi \$4.24M na incident \parencite{ibm2023databreach}.
+\textbf{5. Ekonomický vplyv:} XSS nie je iba technický problém, ale má vážne finančné dopady s priemernými nákladmi \$4.24M na incident \parencite{ibm2023databreach}.
 
 \textbf{6. Ľudský faktor:} Technické riešenia sú dôležité, ale vzdelávanie vývojárov a organizačná bezpečnostná kultúra sú rovnako kritické \parencite{stackoverflow2023survey}.
 
