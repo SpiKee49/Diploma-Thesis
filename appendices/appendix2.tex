@@ -5,8 +5,19 @@
 
 \begin{refsegment}
 
-% Appendix
-% \input{appendices/chapter1}
+Priložené digitálne médium obsahuje zdrojový kód proof-of-concept implementácie popísanej v Kapitole~6. Štruktúra adresárov:
+
+\begin{verbatim}
+elm-playground/
+├── src/
+│   ├── Main.elm          -- Trojzálošková demo aplikácia
+│   ├── Tests.elm         -- Runtime testovacia sada (85+ payloadov)
+│   └── Port/
+│       ├── Middleware.elm -- Port modul, bezpečnostné politiky, verejné API
+│       └── HtmlParser.elm -- Tokenizer-based sanitizér, allowlisty, URL validácia
+├── index.html            -- JavaScript handler + DOMPurify integrácia
+└── elm.json              -- Konfigurácia projektu
+\end{verbatim}
 
 % Bibliography
 \printbibliography[heading=referencessec,segment=\therefsegment,resetnumbers=true]

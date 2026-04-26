@@ -5,8 +5,23 @@
 
 \begin{refsegment}
 
-% Appendix
-% \input{appendices/chapter1}
+\section*{Prehľad modulov}
+
+\begin{description}
+    \item[\texttt{Port/Middleware.elm}] Jediný \texttt{port module} v aplikácii. Exponuje typ \texttt{SecurityPolicy}, funkcie \texttt{sendString}/\texttt{send} a sanitizačné funkcie \texttt{sanitize} (tokenizer) a \texttt{sanitizeRegex} (baseline). Deleguje sanitizáciu na \texttt{Port.HtmlParser}.
+
+    \item[\texttt{Port/HtmlParser.elm}] Tokenizer-based HTML sanitizér. Exponuje \texttt{sanitize}, \texttt{stripToText} a \texttt{isSafeUrl}. Implementuje rekurzívny zostup, allowlist filtrovanie a skip-mode pre celé podstromy nebezpečných elementov. Aproximátne 200 riadkov čistého Elm kódu bez závislostí na externých balíkoch.
+
+    \item[\texttt{Tests.elm}] Runtime testovacia sada. Definuje typ \texttt{TestCase} a funkciu \texttt{runTest}. Obsahuje 85+ XSS payloadov rozdelených do ôsmich kategórií. Nevyžaduje elm-test — testy bežia priamo v prehliadači.
+
+    \item[\texttt{Main.elm}] Trojzálošková demo aplikácia (\texttt{DemoTab}, \texttt{TestsTab}, \texttt{ComparisonTab}). Wires up comparison ports pre side-by-side zobrazenie výsledkov.
+
+    \item[\texttt{index.html}] JavaScript handler subscribujúci na \texttt{sendToJS} port. Pre politiku \texttt{safe-html} aplikuje DOMPurify ako druhý sanitizačný pas. Implementuje \texttt{requestComparison}/\texttt{receiveComparison} pre porovnávaciu evaluáciu.
+\end{description}
+
+\section*{Spustenie}
+
+Projekt vyžaduje Elm 0.19. Kompilácia: \texttt{elm make src/Main.elm --output elm.js}. Aplikácia sa otvorí priamym otvorením \texttt{index.html} v prehliadači — nevyžaduje server.
 
 % Bibliography
 \printbibliography[heading=referencessec,segment=\therefsegment,resetnumbers=true]

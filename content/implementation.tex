@@ -1,36 +1,52 @@
 \chapter{Implementácia POC — Policy-based Port Middleware}
 
-Táto kapitola popisuje komplexnú realizáciu proof-of-concept riešenia, ktorého architektonický návrh a dizajnové rozhodnutia sú zdokumentované v predchádzajúcej kapitole. Zameriavame sa výhradne na finálnu iteráciu 3 — generický policy-based port middleware.
+Táto kapitola popisuje realizáciu proof-of-concept riešenia, ktorého architektonický návrh a dizajnové rozhodnutia sú zdokumentované v predchádzajúcej kapitole. Zameriavame sa na konkrétnu implementáciu v zdrojovom kóde — kódové výpisy, technické detaily a empirické výsledky.
 
 \section{Štruktúra implementácie}
 
-POC pozostáva z troch vzájomne prepojených komponentov:
+Architektonický návrh z Kapitoly~5 (Obrázok~\ref{fig:component-architecture}) je realizovaný nasledujúcou štruktúrou súborov:
 
-\begin{enumerate}
-    \item \textbf{Modul \texttt{Port.Middleware} (Elm)} — jediný port module; obsahuje typ \texttt{SecurityPolicy}, sanitizačný engine a verejné API.
-    \item \textbf{JavaScript handler} — subscriber na strane prehliadača, ktorý spracúva prijaté správy.
-    \item \textbf{Demo aplikácia} — minimálna Elm aplikácia demonštrujúca všetky štyri politiky v akcii.
-\end{enumerate}
+\begin{verbatim}
+src/
+├── Main.elm            -- Trojzálošková demo aplikácia
+├── Tests.elm           -- Runtime testovacia sada (80+ payloadov)
+└── Port/
+    ├── Middleware.elm   -- Port module, politiky, verejné API
+    └── HtmlParser.elm   -- Tokenizer-based sanitizér
+index.html              -- JS handler + DOMPurify integrácia
+elm.json                -- Konfigurácia projektu
+\end{verbatim}
 
 \section{Modul Port.Middleware}
 
 \subsection{Definícia modulu a portu}
 
-\begin{lstlisting}[language=Elm, caption={Port.Middleware — definícia modulu a portu}, label={lst:middleware-module}]
+\begin{lstlisting}[language=Elm, caption={Port.Middleware — definícia modulu a portov}, label={lst:middleware-module}]
 port module Port.Middleware exposing
     ( SecurityPolicy(..)
+    , sanitize
+    , sanitizeRegex
     , send
     , sendString
+    , requestComparison
+    , receiveComparison
     )
 
 import Json.Encode as Encode exposing (Value)
+import Port.HtmlParser as HtmlParser
 import Regex
 
--- Jediny port v celej aplikacii -- genericky, bez aplikacne-specifickej logiky
+-- Jediny odchadzajuci port v celej aplikacii
 port sendToJS : { policy : String, data : Value } -> Cmd msg
+
+-- Porty pre porovnavaciu evaluaciu s DOMPurify
+port requestComparison : List { id : String, input : String } -> Cmd msg
+port receiveComparison
+    : (List { id : String, textOnly : String, safeHtml : String } -> msg)
+    -> Sub msg
 \end{lstlisting}
 
-Kľúčovým architektonickým rozhodnutím je, že tento modul je \textbf{jediným} \texttt{port module} v aplikácii. Všetky ostatné moduly sú bežné Elm moduly bez portov. Toto centralizované usporiadanie garantuje, že každý bit dát opúšťajúci Elm prechádza cez sanitizačný engine.
+Modul je jediným \texttt{port module} v aplikácii, čo realizuje centralizovaný dizajn popísaný v sekcii~5.6.2. Import \texttt{Port.HtmlParser} implementuje separáciu zodpovedností: \texttt{Middleware} vlastní API a policy routing, \texttt{HtmlParser} vlastní sanitizačnú logiku.
 
 \subsection{Typ SecurityPolicy}
 
@@ -50,207 +66,441 @@ policyToString policy =
         Passthrough   -> "passthrough"
 \end{lstlisting}
 
-Algebraický dátový typ zaručuje, že kompilátor vynúti výber politiky — nie je možné zavolať API bez explicitného rozhodnutia o politike. Toto je kompilátorom presadená bezpečnostná záruka (validácia H2).
+Algebraický dátový typ realizuje dizajnové rozhodnutie z Tabuľky~\ref{tab:security-policies}: kompilátor vynúti výber politiky — nie je možné zavolať API bez explicitného rozhodnutia o politike (validácia H2).
 
 \subsection{Verejné API}
 
-\begin{lstlisting}[language=Elm, caption={Port.Middleware — verejné API}, label={lst:middleware-api}]
--- Pre odesilanie retazcov (najcastejsi pripad)
+\begin{lstlisting}[language=Elm, caption={Port.Middleware — verejné API delegujúce na HtmlParser}, label={lst:middleware-api}]
 sendString : SecurityPolicy -> String -> Cmd msg
 sendString policy rawString =
     let
         safeString = sanitize policy rawString
     in
-    sendToJS
-        { policy = policyToString policy
-        , data = Encode.string safeString
-        }
+    sendToJS { policy = policyToString policy
+             , data = Encode.string safeString }
 
--- Pre odesilanie lubovolnych JSON hodnot
 send : SecurityPolicy -> Value -> Cmd msg
 send policy payload =
-    sendToJS
-        { policy = policyToString policy
-        , data = payload
-        }
-\end{lstlisting}
+    sendToJS { policy = policyToString policy, data = payload }
 
-\section{Sanitizačný engine}
-
-Sanitizačný engine implementuje štyri stratégie zodpovedajúce štvoriciam politík. Vychádza z modelu kontextovo závislej sanitizácie \parencite{Li2021}.
-
-\begin{lstlisting}[language=Elm, caption={Sanitizačný engine — implementácia politík}, label={lst:sanitize-engine}]
 sanitize : SecurityPolicy -> String -> String
 sanitize policy rawString =
     case policy of
         AllowTextOnly ->
-            -- Odstrani vsetky HTML tagy, zachova cisty text
-            rawString
-                |> Regex.replace tagPattern (\_ -> "")
-                |> String.replace "&" "&amp;"
-                |> String.replace "<" "&lt;"
-                |> String.replace ">" "&gt;"
-                |> String.replace "\"" "&quot;"
-                |> String.replace "'" "&#x27;"
+            HtmlParser.stripToText rawString
 
         AllowSafeHtml ->
-            -- Odstrani nebezpecne skripty (baseline -- pozri obmedzenia)
-            rawString
-                |> Regex.replace scriptPattern (\_ -> "")
-                |> Regex.replace eventHandlerPattern (\_ -> "")
+            HtmlParser.sanitize rawString
 
         AllowUrl ->
-            -- Blokuje javascript: a data: URI schemata
-            if isSafeUrl rawString then
-                rawString
-            else
-                ""
+            if HtmlParser.isSafeUrl rawString then rawString else ""
 
         Passthrough ->
-            -- Explicitne duverovane data -- bez zmeny
             rawString
+\end{lstlisting}
 
+Funkcia \texttt{sanitize} deleguje na \texttt{Port.HtmlParser} podľa mapovania politík znázorneného na Obrázku~\ref{fig:policy-mapping}. Funkcia je exponovaná v module signature, čo umožňuje priame volanie z testovacej sady bez nutnosti prechádzať cez porty.
 
--- Pomocne funkcie
-tagPattern : Regex.Regex
-tagPattern =
-    Regex.fromString "<[^>]*>"
-        |> Maybe.withDefault Regex.never
+\subsection{Regex engine ako baseline}
 
-scriptPattern : Regex.Regex
-scriptPattern =
-    Regex.fromStringWith { caseInsensitive = True, multiline = True }
-        "<script[\\s\\S]*?</script>"
-        |> Maybe.withDefault Regex.never
+Pre porovnávaciu evaluáciu je zachovaný aj regex-based sanitizér \texttt{sanitizeRegex}. Tento engine slúži výhradne ako experimentálna kontrola — nie je určený pre produkčné použitie.
 
-eventHandlerPattern : Regex.Regex
-eventHandlerPattern =
-    Regex.fromStringWith { caseInsensitive = True, multiline = False }
-        "\\bon\\w+\\s*="
-        |> Maybe.withDefault Regex.never
+\begin{lstlisting}[language=Elm, caption={Port.Middleware — podpis regex baseline sanitizéra}, label={lst:middleware-regex-baseline}]
+sanitizeRegex : SecurityPolicy -> String -> String
+\end{lstlisting}
+
+Implementácia \texttt{sanitizeRegex} odráža pôvodnú regex-based stratégiu (odstraňuje \texttt{<script>} tagy, nebezpečné tagy, SVG bloky a \texttt{on*} handlery vzormi), no s rovnakou štruktúrou \texttt{case policy of}. Zachovanie tohto enginu vedľa tokenizera umožňuje priame empirické porovnanie oboch prístupov v demo UI a v testovacej sade.
+
+\section{Tokenizer-based sanitizačný engine (Port.HtmlParser)}
+
+Táto sekcia popisuje implementáciu sanitizačného enginu, ktorého návrh — motivácia, pipeline architektúra, allowlisty, URL validačná stratégia — je zdokumentovaný v sekciách 5.6.4 až 5.6.6.
+
+\subsection{Allowlisty}
+
+Implementácia allowlistov realizuje kategorizáciu elementov z Tabuľky~\ref{tab:element-categorization}:
+
+\begin{lstlisting}[language=Elm, caption={Port.HtmlParser — allowlisty elementov a atribútov}, label={lst:htmlparser-allowlists}]
+safeElements : Set String
+safeElements =
+    Set.fromList
+        [ "a", "abbr", "b", "bdi", "bdo", "blockquote", "br"
+        , "caption", "cite", "code", "col", "colgroup"
+        , "dd", "del", "dfn", "div", "dl", "dt"
+        , "em", "figcaption", "figure"
+        , "h1", "h2", "h3", "h4", "h5", "h6", "hr"
+        , "i", "img", "ins", "kbd", "li", "mark"
+        , "ol", "p", "pre", "q"
+        , "rp", "rt", "ruby"
+        , "s", "samp", "small", "span", "strong", "sub", "sup"
+        , "table", "tbody", "td", "tfoot", "th", "thead", "time", "tr"
+        , "u", "ul", "var", "wbr"
+        ]
+
+safeGlobalAttrs : Set String
+safeGlobalAttrs =
+    Set.fromList
+        [ "class", "id", "lang", "dir", "title"
+        , "role"
+        , "aria-label", "aria-describedby", "aria-hidden", "aria-live"
+        , "alt", "width", "height"
+        , "colspan", "rowspan", "scope"
+        , "datetime", "cite", "reversed", "start"
+        ]
+
+urlAttrs : Set String
+urlAttrs = Set.fromList [ "href", "src" ]
+
+rawTextElements : Set String
+rawTextElements =
+    Set.fromList
+        [ "script", "style", "noscript", "template"
+        , "iframe", "object", "embed", "applet"
+        , "svg", "math"
+        ]
+\end{lstlisting}
+
+\subsection{Tokenizer}
+
+Tokenizer realizuje rekurzívny zostup popísaný v sekcii~5.6.4. Typový systém tokenu:
+
+\begin{lstlisting}[language=Elm, caption={Port.HtmlParser — typ Token a Attr}, label={lst:htmlparser-token-type}]
+type Token
+    = TText String
+    | TOpen  String (List Attr)  -- (meno-elementu, atributy)
+    | TClose String              -- meno-elementu
+    | TRaw                       -- komentar / doctype / PI
+
+type alias Attr =
+    { name  : String
+    , value : String
+    }
+\end{lstlisting}
+
+Hlavný tokenizačný cyklus:
+
+\begin{lstlisting}[language=Elm, caption={Port.HtmlParser — tokenize a tokenizeLoop}, label={lst:htmlparser-tokenize}]
+tokenize : String -> List Token
+tokenize src = tokenizeLoop src []
+
+tokenizeLoop : String -> List Token -> List Token
+tokenizeLoop remaining acc =
+    case String.uncons remaining of
+        Nothing ->
+            List.reverse acc
+
+        Just ( '<', rest ) ->
+            let
+                ( tok, after ) = parseTagToken rest
+            in
+            tokenizeLoop after (tok :: acc)
+
+        _ ->
+            let
+                ( text, after ) = spanBefore '<' remaining
+            in
+            tokenizeLoop after (TText text :: acc)
+\end{lstlisting}
+
+Funkcia \texttt{parseTagToken} dostáva reťazec za úvodným \texttt{<} a podľa nasledujúceho znaku dispatchuje na správny handler: \texttt{!} spúšťa parsovanie komentára alebo DOCTYPE (oba produkujú \texttt{TRaw}), \texttt{/} spúšťa parsovanie zatváraceho tagu (\texttt{TClose}), a ľubovoľný platný nameStartChar spúšťa parsovanie otváraceho tagu s atribútmi (\texttt{TOpen}). Atribúty sú parsované samostatnými funkciami, ktoré zvládajú dvojito aj jednoducho citované hodnoty aj necitované hodnoty.
+
+\subsection{Filter a renderer}
+
+Filtrovanie tokenov implementuje skip-mode mechanizmus navrhnutý v sekcii~5.6.4:
+
+\begin{lstlisting}[language=Elm, caption={Port.HtmlParser — filterHelp so skip-mode logikou}, label={lst:htmlparser-filter}]
+filterHelp : List Token -> Int -> String -> List Token -> List Token
+filterHelp tokens skipDepth skipTag acc =
+    case tokens of
+        [] -> List.reverse acc
+        tok :: rest ->
+            if skipDepth > 0 then
+                case tok of
+                    TOpen name _ ->
+                        if name == skipTag then
+                            filterHelp rest (skipDepth + 1) skipTag acc
+                        else
+                            filterHelp rest skipDepth skipTag acc
+                    TClose name ->
+                        if name == skipTag then
+                            filterHelp rest (skipDepth - 1) skipTag acc
+                        else
+                            filterHelp rest skipDepth skipTag acc
+                    _ ->
+                        filterHelp rest skipDepth skipTag acc
+            else
+                case tok of
+                    TRaw    -> filterHelp rest 0 "" acc
+                    TText s -> filterHelp rest 0 "" (TText s :: acc)
+                    TClose name ->
+                        if Set.member name safeElements then
+                            filterHelp rest 0 "" (TClose name :: acc)
+                        else
+                            filterHelp rest 0 "" acc
+                    TOpen name attrs ->
+                        if Set.member name rawTextElements then
+                            filterHelp rest 1 name acc
+                        else if Set.member name safeElements then
+                            filterHelp rest 0 "" (TOpen name (filterAttrs attrs) :: acc)
+                        else
+                            filterHelp rest 0 "" acc
+\end{lstlisting}
+
+Filtrovanie atribútov realizuje trojúrovňový model navrhnutý v sekcii~5.6.5:
+
+\begin{lstlisting}[language=Elm, caption={Port.HtmlParser — filterAttr}, label={lst:htmlparser-filter-attr}]
+filterAttr : Attr -> Maybe Attr
+filterAttr attr =
+    if Set.member attr.name urlAttrs then
+        if isSafeUrl attr.value then Just attr else Nothing
+    else if Set.member attr.name safeGlobalAttrs then
+        Just attr
+    else
+        Nothing
+\end{lstlisting}
+
+URL atribúty (\texttt{href}, \texttt{src}) sú validované cez \texttt{isSafeUrl} pred emitovaním. Renderer rekonštruuje bezpečné HTML z filtrovaných tokenov; \texttt{escapeAttrValue} escapuje \texttt{\&}, \texttt{"} a \texttt{<} v hodnotách atribútov.
+
+\subsection{Vylepšená validácia URL}
+
+Implementácia realizuje dvojkrokovú validáciu navrhnutú v sekcii~5.6.6 a Tabuľke~\ref{tab:url-validation-design}:
+
+\begin{lstlisting}[language=Elm, caption={Port.HtmlParser — normalizeUrl a isSafeUrl}, label={lst:htmlparser-url}]
+normalizeUrl : String -> String
+normalizeUrl url =
+    url
+        |> String.trim
+        |> String.replace "\u{0000}" ""
+        |> String.replace "\t"       ""
+        |> String.replace "\n"       ""
+        |> String.replace "\r"       ""
 
 isSafeUrl : String -> Bool
 isSafeUrl url =
     let
-        lower = String.toLower (String.trim url)
+        normalized = normalizeUrl url
+        lower      = String.toLower normalized
     in
     not (String.startsWith "javascript:" lower)
-        && not (String.startsWith "data:" lower)
-        && not (String.startsWith "vbscript:" lower)
+        && not (String.startsWith "data:"       lower)
+        && not (String.startsWith "vbscript:"   lower)
+        && not (String.startsWith "&#"          normalized)
 \end{lstlisting}
+
+\subsection{Extrakcia textu a HTML kódovanie}
+
+\begin{lstlisting}[language=Elm, caption={Port.HtmlParser — stripToText a htmlEncode}, label={lst:htmlparser-strip}]
+stripToText : String -> String
+stripToText input =
+    input
+        |> removeNullBytes
+        |> tokenize
+        |> filterTokens
+        |> List.filterMap extractText
+        |> String.concat
+        |> htmlEncode
+
+htmlEncode : String -> String
+htmlEncode s =
+    s
+        |> String.replace "&" "&amp;"
+        |> String.replace "<" "&lt;"
+        |> String.replace ">" "&gt;"
+        |> String.replace "\"" "&quot;"
+        |> String.replace "'" "&#x27;"
+\end{lstlisting}
+
+Funkcia \texttt{stripToText} najprv spustí plný tokenizer pipeline vrátane filter fázy (čo zahodí textový obsah vnútri \texttt{rawTextElements}), potom extrahuje iba \texttt{TText} uzly a výsledný text HTML-enkóduje. Používa ju politika \texttt{AllowTextOnly}.
 
 \section{JavaScript strana}
 
-Na strane prehliadača subscriber prijíma správy obsahujúce informáciu o použitej politike aj sanitizované dáta. JavaScript nemusí poznať detaily aplikačnej logiky.
+Na strane prehliadača subscriber prijíma správy obsahujúce informáciu o použitej politike aj sanitizované dáta. Implementácia realizuje model viacvrstvovej obrany navrhnutý v sekcii~5.6.7 — pre politiku \texttt{safe-html} je integrovaný DOMPurify ako druhý nezávislý sanitizačný pas:
 
-\begin{lstlisting}[language=JavaScript, caption={JavaScript handler pre Port.Middleware}, label={lst:js-handler}]
-const app = Elm.Main.init({ node: document.getElementById('app') });
+\begin{lstlisting}[language=JavaScript, caption={JavaScript handler s DOMPurify defence-in-depth}, label={lst:js-handler}]
+app.ports.sendToJS.subscribe(function (message) {
+    var policy = message.policy;
+    var data   = message.data;
 
-if (app.ports.sendToJS) {
-    app.ports.sendToJS.subscribe(function(message) {
-        const policy = message.policy;  // "text-only", "safe-html", "url", "passthrough"
-        const data   = message.data;    // Sanitizovane data
+    switch (policy) {
+        case "text-only":
+            // textContent nikdy neinterpretuje HTML
+            outputText.textContent = data;
+            break;
 
-        console.log("Port.Middleware: policy=" + policy + ", data=", data);
+        case "safe-html":
+            // Elm tokenizer je prvy pas; DOMPurify je druhy nezavisly
+            // parser-based pas pred priradenim do innerHTML.
+            var safeHtml = typeof DOMPurify !== 'undefined'
+                ? DOMPurify.sanitize(data, { USE_PROFILES: { html: true } })
+                : data;
+            outputHtml.innerHTML = safeHtml;
+            break;
 
-        // Data su garantovane sanitizovane podla zvolenej politiky.
-        // JavaScript handler moze pouzit data podla potrieb aplikacie,
-        // napriklad vlozit do DOM-u:
-        switch(policy) {
-            case "text-only":
-                document.getElementById("output-text").textContent = data;
-                break;
-            case "safe-html":
-                // Sanitizacia prebehla v Elme; mozno pouzit innerHTML
-                document.getElementById("output-html").innerHTML = data;
-                break;
-            case "url":
-                document.getElementById("output-link").href = data;
-                break;
-            case "passthrough":
-                // Duverovane data -- pouzit priamo
-                console.log("Trusted data:", data);
-                break;
-        }
+        case "url":
+            if (data === "") {
+                outputLink.removeAttribute('href');
+                outputLink.textContent = "(blocked)";
+            } else {
+                outputLink.href = data;
+                outputLink.textContent = data;
+            }
+            break;
+
+        case "passthrough":
+            console.log("[Passthrough]", data);
+            break;
+    }
+});
+
+// Porovnavaci port: Elm posle payloady, JS spusti DOMPurify,
+// vysledky vrati spat cez receiveComparison.
+app.ports.requestComparison.subscribe(function (payloads) {
+    var results = payloads.map(function (p) {
+        return {
+            id:       p.id,
+            textOnly: DOMPurify.sanitize(p.input, { ALLOWED_TAGS: [] }),
+            safeHtml: DOMPurify.sanitize(p.input)
+        };
     });
-}
+    app.ports.receiveComparison.send(results);
+});
 \end{lstlisting}
 
 \section{Demo aplikácia}
 
-Demo aplikácia demonštruje všetky štyri politiky v akcii. Každá politika má vlastné vstupné pole a tlačidlo, čo umožňuje priamo pozorovať rozdiel v sanitizácii.
+Demo aplikácia demonštruje všetky politiky v trojzáložkovej architektúre.
 
-\subsection{Model a správy}
+\subsection{Trojzálošková architektúra}
 
-\begin{lstlisting}[language=Elm, caption={Demo aplikácia — Model a Msg}, label={lst:demo-model}]
+\begin{lstlisting}[language=Elm, caption={Demo aplikácia — Tab typ a rozšírený Model}, label={lst:demo-model}]
+type Tab
+    = DemoTab
+    | TestsTab
+    | ComparisonTab
+
 type alias Model =
-    { plainText : String
-    , richText  : String
-    , url       : String
-    , counter   : Int
+    { plainText          : String
+    , richText           : String
+    , url                : String
+    , passthroughText    : String
+    , activeTab          : Tab
+    , comparisonResults  : List ComparisonResult
+    , comparisonPending  : Bool
+    }
+\end{lstlisting}
+
+\begin{description}
+    \item[\textbf{DemoTab}] — interaktívne demo so štyrmi kartami politík; každá má vlastné vstupné pole a tlačidlo, výstup je zobrazený v JavaScript sekcii.
+    \item[\textbf{TestsTab}] — vykreslí runtime výsledky testovacej sady s počtom úspešných/neúspešných testov a kategorizovaným zoznamom.
+    \item[\textbf{ComparisonTab}] — trojstĺpcové porovnanie: regex sanitizér | tokenizer sanitizér | DOMPurify, spustené cez porty \texttt{requestComparison}/\texttt{receiveComparison}.
+\end{description}
+
+\section{Testovacia sada}
+
+Modul \texttt{Tests.elm} implementuje runtime test framework priamo v prehliadači — nie elm-test, pretože aplikácia beží ako browser app. Testovací prípad je definovaný nasledovne:
+
+\begin{lstlisting}[language=Elm, caption={Tests.elm — typ TestCase a funkcia runTest}, label={lst:tests-testcase}]
+type alias TestCase =
+    { description : String
+    , policy      : SecurityPolicy
+    , category    : String
+    , input       : String
+    , shouldBlock : List String  -- nesmie sa vyskytnout vo vystupe
+    , shouldPass  : List String  -- musi sa vyskytnout vo vystupe
     }
 
-type Msg
-    = UpdatePlainText String
-    | UpdateRichText String
-    | UpdateUrl String
-    | IncrementCounter
-    | SendPlainText
-    | SendRichText
-    | SendUrl
-    | SendCounter
+runTest : TestCase -> TestResult
+runTest tc =
+    let
+        output      = sanitize tc.policy tc.input
+        outputLower = String.toLower output
+
+        blockViolations =
+            tc.shouldBlock
+                |> List.filter
+                     (\s -> String.contains (String.toLower s) outputLower)
+                |> List.map (\s -> "Still contains: \"" ++ s ++ "\"")
+
+        passViolations =
+            tc.shouldPass
+                |> List.filter (\s -> not (String.contains s output))
+                |> List.map (\s -> "Missing expected: \"" ++ s ++ "\"")
+
+        failures = blockViolations ++ passViolations
+    in
+    { testCase = tc
+    , output   = output
+    , passed   = List.isEmpty failures
+    , failures = failures
+    }
 \end{lstlisting}
 
-\subsection{Update funkcia — použitie middlewaru}
+Každý testovací prípad špecifikuje zoznam reťazcov, ktoré \textit{nesmú} byť vo výstupe (\texttt{shouldBlock}, príklad: \texttt{"alert"}), a reťazcov, ktoré \textit{musia} byť vo výstupe (\texttt{shouldPass}, príklad: bezpečné HTML značky). Kontrola je case-insensitive pre \texttt{shouldBlock}, aby sa zachytili napríklad \texttt{ALERT} aj \texttt{Alert}.
 
-\begin{lstlisting}[language=Elm, caption={Demo aplikácia — update s Port.Middleware}, label={lst:demo-update}]
-import Port.Middleware as Port
+Testovacia sada obsahuje kategórie pokrývajúce hlavné útočné vektory zhrnuté v Tabuľke~\ref{tab:test-suite-structure}.
 
-update : Msg -> Model -> ( Model, Cmd Msg )
-update msg model =
-    case msg of
-        SendPlainText ->
-            -- AllowTextOnly: len cisty text, bez HTML tagov
-            ( model
-            , Port.sendString Port.AllowTextOnly model.plainText
-            )
+\begin{table}[h]
+    \centering
+    \caption{Štruktúra testovacej sady}
+    \label{tab:test-suite-structure}
+    \begin{tabularx}{\textwidth}{|l|c|X|}
+        \hline
+        \textbf{Kategória} & \textbf{Počet} & \textbf{Pokrytie} \\
+        \hline
+        Script Tags & 15 & Priame, case-mixed, nested, null-byte \\
+        Event Handlers & 15 & img, body, input, svg, details, ... \\
+        JavaScript URLs & 10 & Priame, obfuskované, entity-encoded \\
+        Dangerous Tags & 10 & iframe, object, embed, svg, math \\
+        CSS Vectors & 5 & expression(), url(), import \\
+        mXSS / HTML5 & 10 & noscript, comment, listing, xmp, plaintext \\
+        Encoding Tricks & 10 & Entity, case, null-byte, tab injection \\
+        Safe Inputs & 5 & Legitímne HTML, ktoré musí prejsť \\
+        \hline
+        \textbf{Spolu} & \textbf{80+} & \\
+        \hline
+    \end{tabularx}
+\end{table}
 
-        SendRichText ->
-            -- AllowSafeHtml: zachova formatovanie, odstrani skripty
-            ( model
-            , Port.sendString Port.AllowSafeHtml model.richText
-            )
+\section{Porovnávacia evaluácia s DOMPurify}
 
-        SendUrl ->
-            -- AllowUrl: validuje URL schematu
-            ( model
-            , Port.sendString Port.AllowUrl model.url
-            )
+\subsection{Metodika}
 
-        SendCounter ->
-            -- Passthrough: cela cisla su inherentne bezpecne
-            ( model
-            , Port.send Port.Passthrough (Encode.int model.counter)
-            )
+Porovnávacia evaluácia zahŕňa 85 kurátorsky vybraných XSS payloadov z OWASP, PortSwigger XSS Cheatsheet, HTML5 Security Cheatsheet a mXSS výskumu \parencite{heiderich2013mxss}. Pre každý payload sa zaznamenajú výstupy troch sanitizátorov: regex engine, tokenizer engine a DOMPurify. Porovnanie prebieha cez porty — Elm odošle payloady, JavaScript spustí DOMPurify s dvoma konfiguráciami a výsledky vráti späť do Elm pre side-by-side zobrazenie.
 
-        UpdatePlainText text ->
-            ( { model | plainText = text }, Cmd.none )
+\subsection{Kľúčové zistenia}
 
-        UpdateRichText text ->
-            ( { model | richText = text }, Cmd.none )
+Tabuľka~\ref{tab:sanitize-comparison} ukazuje reprezentatívne payloady zvýrazňujúce rozdiely medzi prístupmi.
 
-        UpdateUrl text ->
-            ( { model | url = text }, Cmd.none )
+\begin{table}[h]
+    \centering
+    \caption{Porovnanie sanitizačných výsledkov pre vybrané payloady}
+    \label{tab:sanitize-comparison}
+    \begin{tabularx}{\textwidth}{|X|c|c|c|}
+        \hline
+        \textbf{Vstup (payload)} & \textbf{Regex} & \textbf{Tokenizer} & \textbf{DOMPurify} \\
+        \hline
+        \texttt{<b>ahoj</b>} & \texttt{<b>ahoj</b>} & \texttt{<b>ahoj</b>} & \texttt{<b>ahoj</b>} \\
+        \texttt{<script>alert(1)</script>} & prázdny & prázdny & prázdny \\
+        \texttt{<img onerror=alert(1)>} & \texttt{<img>} & \texttt{<img>} & \texttt{<img>} \\
+        \texttt{<svg onload=alert(1)>} & prázdny & celý strom zahodený & celý strom zahodený \\
+        \texttt{<iframe srcdoc="<scr...">} & prepustí & celý strom zahodený & celý strom zahodený \\
+        \texttt{<a href="java\textbackslash tscript:...">} & prepustí & \texttt{<a>} (href zahodený) & \texttt{<a>} (href zahodený) \\
+        \texttt{<scr\textbackslash 0ipt>alert(1)</...>} & prepustí & správne spracuje & správne spracuje \\
+        \hline
+    \end{tabularx}
+\end{table}
 
-        IncrementCounter ->
-            ( { model | counter = model.counter + 1 }, Cmd.none )
-\end{lstlisting}
+Empirická evaluácia potvrdila nasledujúce:
 
-Za povšimnutia stojí \textbf{absencia akéhokoľvek \texttt{TaskName} parametra}. Vývojár sa zameriava výhradne na to, akú bezpečnostnú politiku chce aplikovať na konkrétne dáta — identifikácia úlohy je zodpovednosťou aplikačnej vrstvy, nie bezpečnostnej knižnice.
+\begin{itemize}
+    \item Tokenizer aj DOMPurify blokujú všetky script tag a event handler vektory.
+    \item Tokenizer zahodí celé podstromy nebezpečných elementov (\texttt{svg}, \texttt{iframe}, \texttt{object}) — správanie zodpovedá DOMPurify.
+    \item Regex engine prepúšťa viacero obfuskovaných vektorov, ktoré tokenizer zachytí — najmä tab/null-byte injekciu do URL, SVG-based vektory a vnorené štruktúry.
+    \item Rozdiely vo formáte výstupu sú očakávané: Elm HTML-enkóduje text pre \texttt{AllowTextOnly}; DOMPurify vracia čistý text pre ekvivalentnú konfiguráciu.
+\end{itemize}
 
 \section{Ukážka sanitizačného správania}
 
-Tabuľka \ref{tab:sanitize-behavior} ilustruje, ako sa konkrétne útočné payloady správajú po prechode cez jednotlivé politiky.
+Tabuľka \ref{tab:sanitize-behavior} ilustruje rozšírený prehľad správania sanitizácie pre kľúčové payloady naprieč politikami.
 
 \begin{table}[h]
     \centering
@@ -264,9 +514,12 @@ Tabuľka \ref{tab:sanitize-behavior} ilustruje, ako sa konkrétne útočné payl
         \texttt{AllowTextOnly} & \texttt{<img onerror=alert(1)>} & prázdny reťazec \\
         \texttt{AllowSafeHtml} & \texttt{<b>ahoj</b>} & \texttt{<b>ahoj</b>} \\
         \texttt{AllowSafeHtml} & \texttt{<script>alert(1)</script>} & prázdny reťazec \\
+        \texttt{AllowSafeHtml} & \texttt{<svg onload=alert(1)>} & prázdny reťazec (celý strom) \\
+        \texttt{AllowSafeHtml} & \texttt{<a href="java\textbackslash tscript:x">link</a>} & \texttt{<a>link</a>} (href zahodený) \\
         \texttt{AllowUrl} & \texttt{https://example.com} & \texttt{https://example.com} \\
         \texttt{AllowUrl} & \texttt{javascript:alert(1)} & prázdny reťazec \\
         \texttt{AllowUrl} & \texttt{data:text/html,...} & prázdny reťazec \\
+        \texttt{AllowUrl} & \texttt{java\textbackslash tscript:alert(1)} & prázdny reťazec \\
         \texttt{Passthrough} & \texttt{42} & \texttt{42} (bez zmeny) \\
         \hline
     \end{tabularx}
@@ -274,23 +527,14 @@ Tabuľka \ref{tab:sanitize-behavior} ilustruje, ako sa konkrétne útočné payl
 
 \section{Obmedzenia aktuálnej implementácie}
 
-\subsection{Primitívny sanitizačný engine pre AllowSafeHtml}
+\subsection{Obmedzenia tokenizera}
 
-Ako zdôraznili Bates et al.\ \parencite{bates2010regular}, regex-based filtrovanie HTML je principiálne nedostatočné. Aktuálna implementácia \texttt{AllowSafeHtml} removuje \texttt{<script>} tagy a základné event handler vzory, ale nezachytáva:
+Tokenizer nie je spec-compliantný HTML5 parser. Neprekrýva plný HTML5 parsing algoritmus: chýba TreeBuilder (stavba DOM stromu), chýba plné error-recovery podľa špecifikácie a chýba dekódovanie HTML character references (napr. \texttt{\&\#106;} $\rightarrow$ \texttt{j}) vo vnútri hodnôt atribútov. To znamená, že entity-encoded payloady vo vnútri atribútových hodnôt môžu obísť allowlist kontroly tokenizera. Tento nedostatok je dokumentovaný v sekcii~\ref{sec:design-limitations} ako zostávajúce obmedzenie. Funkcia \texttt{isSafeUrl} ho čiastočne mitiguje blokovaním hodnôt začínajúcich na \texttt{\&\#}, ale komplexné riešenie by vyžadovalo integráciu HTML entity dekódera do tokenizera.
 
-\begin{itemize}
-    \item \texttt{<iframe srcdoc>} — nové browsing kontexty,
-    \item Base64-kódované \texttt{<object data>} URI — obchádza pattern matchers,
-    \item SVG-based XSS cez \texttt{<svg onload>},
-    \item Mutation XSS (mXSS) cez vnorené štruktúry \parencite{heiderich2013mxss}.
-\end{itemize}
+\subsection{Zostávajúce URL vektory}
 
-Produkčná verzia musí nahradiť regex-based engine plnohodnotným HTML parserom v čistom Elme.
-
-\subsection{Neúplná validácia URL}
-
-Politika \texttt{AllowUrl} blokuje \texttt{javascript:}, \texttt{data:} a \texttt{vbscript:} schémy, ale ignoruje URL encoding obfuskáciu (\texttt{ja\%76ascript:}), null byte injection a medzery pred schémou. Produkčná verzia vyžaduje URL normalizáciu pred kontrolou schémy.
+Validátor URL teraz zvláda tab/newline/null-byte injekciu a entity-encoded začiatky schém, ale nevykonáva plné URL percent-decoding pred kontrolou schémy. Double-encoding (\texttt{ja\%2576ascript:}) a case-insensitive entity references zostávajú potenciálnymi medzerami.
 
 \section{Záver kapitoly}
 
-Implementácia POC demonštruje, že policy-based port middleware je realizovateľný v čistom Elme s minimálnym počtom riadkov kódu (jadro knižnice má menej ako 80 riadkov) a bez závislostí na externých balíkoch. Architektúra je zámerne jednoduchá: jedna zodpovednosť (sanitizácia), jedno API (\texttt{sendString}/\texttt{send}), jeden port (\texttt{sendToJS}). Táto jednoduchosť je výsledkom iteratívneho dizajnového procesu popísaného v predchádzajúcej kapitole.
+Implementácia POC demonštruje, že architektonický návrh z Kapitoly~5 je realizovateľný v čistom Elme. Jadro knižnice má aproximátne 200 riadkov pre \texttt{Port.HtmlParser} plus 80 riadkov pre \texttt{Port.Middleware} — bez závislostí na externých Elm balíkoch. Zachovanie regex enginu vedľa tokenizera umožňuje priame empirické porovnanie oboch prístupov, ktoré potvrdzuje nadradenosť tokenizer-based prístupu pre obfuskované vektory. Integrácia DOMPurify na JavaScript strane realizuje princíp viacvrstvovej obrany navrhnutý v sekcii~5.6.7.

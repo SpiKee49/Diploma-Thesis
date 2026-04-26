@@ -4,7 +4,7 @@
 
 Táto diplomová práca predstavila iteratívnu dizajnovú štúdiu zameranú na vývoj bezpečnostného nástroja pre vývojárov na prevenciu XSS na hranici Elm--JavaScript. Nasledujúc metodológiu Design Science Research \parencite{hevner2004design,peffers2008design}, sme sformulovali výskumnú hypotézu, systematicky analyzovali ekosystém Elm, hodnotili tri progresívne spresnené architektonické prístupy a demonštrovali proof-of-concept, ktorý validuje hypotézu.
 
-Príspevok práce je dvojaký: \textit{proces} systematickej dizajnovej iterácie — postupujúcej od primitívneho, cez komplexné, k jednoduchému, ale efektívnemu — a \textit{artefakt} (POC), ktorý tento proces validuje.
+Príspevok práce je dvojaký: \textit{proces} systematickej dizajnovej iterácie — postupujúcej od primitívneho, cez komplexné, k jednoduchému, ale efektívnemu — a \textit{artefakt} (POC), ktorý tento proces validuje. Artefakt bol ďalej rozšírený o tokenizer-based sanitizačný engine, komplexnú testovaciu sadu a porovnávaciu evaluáciu s DOMPurify.
 
 \section{Dosiahnuté ciele a validácia hypotézy}
 
@@ -27,9 +27,13 @@ Výskumná hypotéza je teda \textbf{potvrdená}: statický typový systém jazy
 
     \item \textbf{Postup primitívne $\rightarrow$ komplexné $\rightarrow$ jednoduché je sám osebe kľúčovým poznatkom.} Iterácia 1 (typový alias) ukázala, že bezpečnostné záruky vyžadujú skutočné typy. Iterácia 2 (opaque typ) ukázala, že adresovanie správneho vektora je dôležitejšie ako elegancia riešenia. Iterácia 3 (port middleware) integrovala oba poznatky.
 
-    \item \textbf{Najefektívnejší bezpečnostný nástroj nie je nevyhnutne najsofistikovanejší.} Finálna architektúra — centralizovaný modul s algebraickým typom politiky — má menej ako 80 riadkov kódu, žiadne závislosti a nevyžaduje zmeny v existujúcom kóde aplikácie.
+    \item \textbf{Najefektívnejší bezpečnostný nástroj nie je nevyhnutne najsofistikovanejší.} Finálna architektúra — centralizovaný modul s algebraickým typom politiky — má menej ako 300 riadkov kódu, žiadne závislosti a nevyžaduje zmeny v existujúcom kóde aplikácie.
 
-    \item \textbf{Bezpečnostná logika musí byť umiestnená tam, kde riziko skutočne leží.} Tento princíp, artikulovaný Kernom \parencite{kern2014securing} pre kontex Google-scale aplikácií, platí rovnako pre špecifickú situáciu portovej hranice Elm.
+    \item \textbf{Bezpečnostná logika musí byť umiestnená tam, kde riziko skutočne leží.} Tento princíp, artikulovaný Kernom \parencite{kern2014securing} pre kontext Google-scale aplikácií, platí rovnako pre špecifickú situáciu portovej hranice Elm.
+
+    \item \textbf{Tokenizer vs. regex: empirická evaluácia na 85 XSS payloadoch potvrdila nadradenosť tokenizer-based prístupu.} Tokenizer zachytáva vektory, ktoré regex engine prepúšťa — najmä obfuskované event handlery, vnorené štruktúry a SVG-based vektory. Zachovanie oboch engineov vedľa seba umožnilo priame kvantitatívne porovnanie.
+
+    \item \textbf{Defence-in-depth: integrácia DOMPurify ako druhého nezávislého sanitizačného pasu potvrdzuje princíp viacvrstvovej obrany.} Elm tokenizer je prvý pas (compile-time enforced); DOMPurify je druhý nezávislý pass na JavaScript strane. Žiadna jednotlivá vrstva nie je dostatočná; obe spolu redukujú útočnú plochu na blízko-nule pre všetky známe techniky.
 \end{enumerate}
 
 \section{Obmedzenia a otvorené otázky}
@@ -39,9 +43,9 @@ Výskumná hypotéza je teda \textbf{potvrdená}: statický typový systém jazy
 Práca poctivo identifikuje obmedzenia, ktoré definujú rozsah budúcich prác:
 
 \begin{itemize}
-    \item \textbf{Regex-based sanitizačný engine} je baseline implementácia. Bates et al.\ \parencite{bates2010regular} dokázali, že regulárne výrazy sú inherentne bypassovateľné pre ľubovoľné HTML. Produkčná verzia vyžaduje plnohodnotný HTML parser v čistom Elme.
     \item \textbf{Vstupný vektor (JS $\rightarrow$ Elm)} nie je pokrytý. Komplementárna JSON schémová validácia je potrebná pre kompletné riešenie.
     \item \textbf{Závislosť na disciplíne vývojára} je inherentná pre akýkoľvek opt-in nástroj — nie je možné zabrániť obídeniu knižnice.
+    \item \textbf{Tokenizer neimplementuje plný HTML5 parsing algoritmus.} Chýba TreeBuilder, plné error-recovery a dekódovanie HTML character references v hodnotách atribútov. To znamená, že entity-encoded payloady vo vnútri atribútov môžu obísť allowlist kontroly.
 \end{itemize}
 
 \section{Budúca práca}
@@ -49,13 +53,13 @@ Práca poctivo identifikuje obmedzenia, ktoré definujú rozsah budúcich prác:
 POC definuje jasnú cestu k produkčne pripravenému nástroju:
 
 \begin{description}
-    \item[\textbf{Krátkodobé (plnohodnotný HTML parser):}] Nahradiť regex-based sanitizáciu parserom postaveným na \textit{elm/parser}. Implementovať whitelist-based prístup k elementom a atribútom, inšpirovaný DOMPurify \parencite{heiderich2017dompurify}.
+    \item[\textbf{Krátkodobé (HTML entity dekóder):}] Implementovať dekóder HTML entít v tokenizeri, aby sa zachytili entity-encoded payloady v hodnotách atribútov. Toto je priame riešenie zostávajúceho obmedzenia tokenizera identifikovaného v Kapitole~6.
 
     \item[\textbf{Strednodobé (phantom types):}] Využiť phantom types na automatickú kontextovú inferenciu — kompilátor by automaticky vybral správnu politiku na základe kontextu použitia, inšpirovaný prácou Swamyho et al.\ \parencite{swamy2013secure} o typoch závislých od hodnôt.
 
-    \item[\textbf{Dlhodobé (Elm package):}] Publikovať knižnicu v Elm package ekosystéme. Integrovať s populárnymi Elm routermi a HTTP knižnicami. Formálne overiť bezpečnostné vlastnosti pomocou proof asistenta, ako navrhuje Chlipala \parencite{chlipala2015urweb}.
+    \item[\textbf{Dlhodobé (Elm package a formálna verifikácia):}] Publikovať knižnicu v Elm package ekosystéme. Integrovať s populárnymi Elm routermi a HTTP knižnicami. Formálne overiť bezpečnostné vlastnosti pomocou proof asistenta, ako navrhuje Chlipala \parencite{chlipala2015urweb}. Rozšíriť porovnávaciu evaluáciu o ďalšie sanitizačné knižnice (Sanitize.js, Bleach) a automatizované fuzzing testovanie.
 \end{description}
 
 \section{Záverečné slovo}
 
-Táto práca demonštruje, že paradox — najbezpečnejší front-end jazyk s nechránenou hranicou k najvoľnejšiemu — je riešiteľný pomocou vlastných nástrojov samotného jazyka. Typový systém Elmu, navrhnutý pôvodne na elimináciu runtime chýb, má dostatočnú expresívnu silu na kódovanie bezpečnostných invariantov. Výsledok — kompilátorovo vynútená sanitizácia na portovej hranici — prináša princíp Trusted Types \parencite{kotowicz2024trustedtypes} do Elm ekosystému s silnejšími zárukami, ako je možné dosiahnuť za behu.
+Táto práca demonštruje, že paradox — najbezpečnejší front-end jazyk s nechránenou hranicou k najvoľnejšiemu — je riešiteľný pomocou vlastných nástrojov samotného jazyka. Typový systém Elmu, navrhnutý pôvodne na elimináciu runtime chýb, má dostatočnú expresívnu silu na kódovanie bezpečnostných invariantov. Výsledok — kompilátorovo vynútená sanitizácia na portovej hranici doplnená tokenizer-based filterom a DOMPurify defence-in-depth — prináša princíp Trusted Types \parencite{kotowicz2024trustedtypes} do Elm ekosystému s silnejšími zárukami, ako je možné dosiahnuť za behu.
