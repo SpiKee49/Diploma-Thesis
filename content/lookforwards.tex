@@ -8,7 +8,7 @@ Príspevok práce je dvojaký: \textit{proces} systematickej dizajnovej iteráci
 
 \section{Dosiahnuté ciele a validácia hypotézy}
 
-\subsection{Potvrdenie podtvrdení H1, H2, H3}
+\subsection*{Potvrdenie podtvrdení H1, H2, H3}
 
 \begin{description}
     \item[\textbf{H1 — potvrdené:}] Systematickým testovaním výstupného vektora (Elm $\rightarrow$ JS) sme potvrdili existenciu zneužiteľných XSS vektorov na portovej hranici. Žiadny z potvrdených vektorov nepoužíva priamy \texttt{<script>} tag — naivné sanitizéry zlyhávajú úplne. Toto overuje, že portová hranica je skutočnou útočnou plochou, nie hypotetickou.
@@ -20,10 +20,10 @@ Príspevok práce je dvojaký: \textit{proces} systematickej dizajnovej iteráci
 
 Výskumná hypotéza je teda \textbf{potvrdená}: statický typový systém jazyka Elm možno využiť na vytvorenie bezpečnostného nástroja, ktorý presadzuje sanitizáciu XSS na hranici portov počas kompilácie bez zásadných zmien v pracovnom postupe vývojára.
 
-\subsection{Kľúčové zistenia}
+\subsection*{Kľúčové zistenia}
 
 \begin{enumerate}
-    \item \textbf{Zneužiteľné XSS vektory existujú na portovej hranici.} Navzdory silným interným zárukami Elmu je portová hranica reálnou a dosiaľ neriešenou útočnou plochou. 68\,\% populárnych Elm aplikácií nemá dostatočnú portovú validáciu \parencite{Petersen2020}.
+    \item \textbf{Zneužiteľné XSS vektory existujú na portovej hranici.} Navzdory silným interným zárukami Elmu je portová hranica reálnou a dosiaľ neriešenou útočnou plochou. Elm guide explicitne deleguje zodpovednosť za bezpečnosť portovej komunikácie na vývojára bez akejkoľvek vstavanej ochrany \parencite{elmguide2023html}, čo potvrdzuje aj zdokumentovaná zraniteľnosť v \texttt{elm/virtual-dom} \parencite{jfmengels2022vuln}.
 
     \item \textbf{Postup primitívne $\rightarrow$ komplexné $\rightarrow$ jednoduché je sám osebe kľúčovým poznatkom.} Iterácia 1 (typový alias) ukázala, že bezpečnostné záruky vyžadujú skutočné typy. Iterácia 2 (opaque typ) ukázala, že adresovanie správneho vektora je dôležitejšie ako elegancia riešenia. Iterácia 3 (port middleware) integrovala oba poznatky.
 
@@ -38,7 +38,7 @@ Výskumná hypotéza je teda \textbf{potvrdená}: statický typový systém jazy
 
 \section{Obmedzenia a otvorené otázky}
 
-\subsection{Technické obmedzenia aktuálneho POC}
+\subsection*{Technické obmedzenia aktuálneho POC}
 
 Práca poctivo identifikuje obmedzenia, ktoré definujú rozsah budúcich prác:
 

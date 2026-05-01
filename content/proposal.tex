@@ -2,11 +2,11 @@
 
 \section{Formulácia výskumnej hypotézy}
 
-\subsection{Problémové vyhlásenie}
+\subsection*{Problémové vyhlásenie}
 
 Predchádzajúca kapitola odhalila kľúčový paradox: jazyk Elm poskytuje najsilnejšie interné záruky ochrany pred XSS spomedzi moderných front-end technológií, avšak jeho portová hranica s JavaScriptom je zámerné nechránená, pričom neexistuje žiadna štandardná knižnica, ktorá by vývojárom pomohla túto hranicu zabezpečiť. Vzniká tak situácia, kde najbezpečnejší front-end jazyk má nechránané rozhranie k tomu najvoľnejšiemu.
 
-\subsection{Hypotéza}
+\subsection*{Hypotéza}
 
 Na základe identifikovanej medzery formulujeme nasledujúcu výskumnú hypotézu:
 
@@ -24,13 +24,13 @@ Táto hypotéza implikuje tri podtvrdenia, ktoré budeme systematicky overovať:
 
 \section{Metodológia: Iteratívny dizajn}
 
-\subsection{Design Science Research}
+\subsection*{Design Science Research}
 
 Náš výskum sleduje metodológiu \textit{Design Science Research} (DSR) podľa Hevnera et al.\ \parencite{hevner2004design} a formalizovanú Peffersom et al.\ \parencite{peffers2008design}, ktorých DSRM procesný model definuje šesť fáz: identifikácia problému, definícia cieľov, dizajn a vývoj, demonštrácia, hodnotenie a komunikácia.
 
 DSR je vhodná metodológia pre túto prácu z dvoch dôvodov. Po prvé, cieľom nie je iba opísať existujúci stav (deskriptívny výskum), ale vytvoriť nový artefakt — bezpečnostný nástroj. Po druhé, hodnotenie artefaktu prebieha priamo cez jeho demonštráciu a overenie hypotézy, nie cez rozsiahle empirické štúdie.
 
-\subsection{Tri iterácie dizajnu}
+\subsection*{Tri iterácie dizajnu}
 
 Náš výskum instantiujeme prostredníctvom troch dizajnových iterácií, pričom každá predstavuje cyklus zostavenia a hodnotenia \parencite{hevner2004design}:
 
@@ -53,11 +53,11 @@ Postup \textit{primitívne $\rightarrow$ komplexné $\rightarrow$ jednoduché, a
 
 \section{Potvrdenie útočných vektorov (validácia H1)}
 
-\subsection{Metodika testovania}
+\subsection*{Metodika testovania}
 
 Na validáciu podtvrdenia H1 sme systematicky testovali výstupný vektor (Elm $\rightarrow$ JS) odosielaním zámerne zostrojených payloadov cez porty do JavaScript subscribera, ktorý ich vkladal do stránky pomocou \texttt{innerHTML}. Testovacia sada bola zostavená na základe taxonómie Zaleweského \parencite{zalewski2012tangled} a pokročilých bypass techník zdokumentovaných Heidericham et al.\ \parencite{heiderich2013mxss}.
 
-\subsection{Potvrdené útočné vektory}
+\subsection*{Potvrdené útočné vektory}
 
 \begin{table}[h]
     \centering
@@ -78,7 +78,7 @@ Na validáciu podtvrdenia H1 sme systematicky testovali výstupný vektor (Elm $
 
 Žiadny z potvrdených vektorov nepoužíva priamy \texttt{<script>} tag — naivné sanitizéry, ktoré odstraňujú iba \texttt{<script>} tagy, zlyhávajú úplne. Toto zistenie je v súlade s pokročilými bypass technikami zdokumentovanými Heidericham et al.\ \parencite{heiderich2013mxss}. \textbf{Podtvrdenie H1 je potvrdené.}
 
-\subsection{Vizualizácia bezpečnostného perimetra Elm}
+\subsection*{Vizualizácia bezpečnostného perimetra Elm}
 
 Obrázok \ref{fig:security-perimeter} ilustruje bezpečnostný model Elm, ktorý sme identifikovali analýzou. Zelená zóna (Bezpečná zóna) predstavuje chránený renderovací reťazec, kde typový systém a VDom zábrany garantujú ochranu. Červená zóna (Nechránená zóna) ilustruje, ako dáta prechádzajú cez portovú hranicu bez sanitizácie.
 
@@ -138,11 +138,11 @@ Obrázok \ref{fig:security-perimeter} ilustruje bezpečnostný model Elm, ktorý
 
 \section{Iterácia 1: Primitívne typové obaly}
 
-\subsection{Motivácia a návrh konceptu}
+\subsection*{Motivácia a návrh konceptu}
 
-Prvý prístup vychádzal z priameho aplikovania poznatkov z práce Chonga et al.\ \parencite{Chong2022} a Chena et al.\ \parencite{Chen2023}: ak typový systém dokáže rozlíšiť bezpečný a nebezpečný reťazec, je možné vynútiť sanitizáciu na úrovni kompilátora. Navrhli sme jednoduchý typový alias \texttt{SafeString = String} spolu s funkciou \texttt{sanitizeHtml : String -> SafeString}, ktorá aplikuje HTML entity kódovanie na päť kritických znakov (\texttt{\&}, \texttt{<}, \texttt{>}, \texttt{"}, \texttt{'}). Myšlienka bola, že vývojár bude musieť explicitne zavolať \texttt{sanitizeHtml} a získa späť \texttt{SafeString}, ktorý možno bezpečne použiť v renderovaní.
+Prvý prístup vychádzal z priameho aplikovania poznatkov z práce Swamyho et al.\ \parencite{swamy2013secure} a Lekiesa et al.\ \parencite{lekies2021hardening}: ak typový systém dokáže rozlíšiť bezpečný a nebezpečný reťazec, je možné vynútiť sanitizáciu na úrovni kompilátora. Navrhli sme jednoduchý typový alias \texttt{SafeString = String} spolu s funkciou \texttt{sanitizeHtml : String -> SafeString}, ktorá aplikuje HTML entity kódovanie na päť kritických znakov (\texttt{\&}, \texttt{<}, \texttt{>}, \texttt{"}, \texttt{'}). Myšlienka bola, že vývojár bude musieť explicitne zavolať \texttt{sanitizeHtml} a získa späť \texttt{SafeString}, ktorý možno bezpečne použiť v renderovaní.
 
-\subsection{Vyhodnotenie — prečo nestačilo}
+\subsection*{Vyhodnotenie — prečo nestačilo}
 
 Tento prístup má zásadný nedostatok, ktorý Pierce \parencite{pierce2002types} popisuje ako problém štrukturálnej transparentnosti typových aliasov: \textbf{kompilátor Elmu nerozlišuje \texttt{SafeString} od \texttt{String}}. Typový alias je len konvencia pojmenovánia — bezpečnostná záruka je čisto konvencionálna a nevynútená.
 
@@ -150,13 +150,13 @@ Navyše, tento prístup rieši iba renderovací kontext (vstupný vektor č. 1),
 
 \section{Iterácia 2: Komplexné nepriehľadné typy}
 
-\subsection{Motivácia a návrh konceptu}
+\subsection*{Motivácia a návrh konceptu}
 
 Na základe záverov iterácie 1 sme navrhli modul \texttt{Html.Safe} s nepriehľadnými (opaque) typmi, inšpirovaný vzorom bezpečných obalov od Kerna \parencite{kern2014securing} a princípom skrývania informácií formalizovaným Liskovom a Wingom \parencite{liskov1994behavioral}. Typ \texttt{SafeHtml} má skrytý konštruktor — externé moduly nemôžu vytvoriť jeho inštanciu bez použitia sanitizačných funkcií. Modul exportuje iba typové meno \texttt{SafeHtml} (bez konštruktora), funkciu \texttt{fromString : String -> SafeHtml} (jediná „brána" vynucujúca sanitizáciu) a funkciu \texttt{toHtml : SafeHtml -> Html msg} (bezpečné vykreslenie cez \texttt{innerHTML}).
 
 Tento prístup poskytuje skutočnú záruku na úrovni kompilátora (validácia H2): priame použitie \texttt{Html.Attributes.property "innerHTML"} so surovým reťazcom neskompiluje — vývojár musí prejsť cez \texttt{Html.Safe.toHtml}, čím zaručí predchádzajúcu sanitizáciu.
 
-\subsection{Architektonické rozhodnutie — od konceptu k hranici}
+\subsection*{Architektonické rozhodnutie — od konceptu k hranici}
 
 Napriek teoretickej elegancii mal tento prístup tri kritické praktické zlyhania, ktoré viedli k prehodnoteniu:
 
@@ -199,13 +199,13 @@ Toto prehodnotenie viedlo k zásadnému architektonickému poznaniu: \textbf{sku
 
 \section{Iterácia 3: Architektonický návrh Policy-based Port Middleware}
 
-\subsection{Kľúčová architektonická realizácia}
+\subsection*{Kľúčová architektonická realizácia}
 
 Finálna iterácia vznikla z poznania iterácie 2: zabezpečenie musí byť na hranici portov, nie vo vnútri renderovacieho reťazca. Navrhli sme centralizovaný modul \texttt{Port.Middleware} — jediný \texttt{port module} v aplikácii — ktorý slúži ako jediný kontrolovaný výstupný bod pre všetky odchádzajúce dáta.
 
 Táto architektúra priamo korešponduje s princípom Trusted Types \parencite{kotowicz2024trustedtypes}, ale s presadením na úrovni kompilácie namiesto za behu.
 
-\subsection{Komponentová architektúra systému}
+\subsection*{Komponentová architektúra systému}
 
 Obrázok~\ref{fig:component-architecture} zobrazuje komponentovú architektúru navrhnutého systému. Architektúra je rozdelená na dve vrstvy: aplikačnú vrstvu v Elme a technologickú vrstvu na hranici s JavaScriptom.
 
@@ -266,9 +266,9 @@ Kľúčové dizajnové rozhodnutia vyplývajúce z tejto architektúry:
     \item \textbf{Priama testovateľnosť:} \texttt{Tests.elm} importuje \texttt{Port.Middleware} a volá funkciu \texttt{sanitize} priamo — bez nutnosti prechádzať cez porty. To je možné, pretože \texttt{sanitize} je čistá funkcia exponovaná v module signature.
 \end{itemize}
 
-\subsection{Návrh systému bezpečnostných politík}
+\subsection*{Návrh systému bezpečnostných politík}
 
-Systém politík vychádza z modelu kontextovo závislej sanitizácie Li a Mitchella \parencite{Li2021} a kompozičného modelu Tang a Lu \parencite{Tang2019}. Navrhujeme štyri bezpečnostné politiky, z~ktorých každá mapuje na odlišnú sanitizačnú stratégiu na Elm strane a odlišnú metódu vkladania na JavaScript strane. Tabuľka~\ref{tab:security-policies} sumarizuje politiky.
+Systém politík vychádza z modelu kontextovo závislej sanitizácie Samuela et al.\ \parencite{samuel2011context} a princípu explicitnej mediácie jazykových hraníc podľa Pattersona a Ahmeda \parencite{patterson2019next}. Navrhujeme štyri bezpečnostné politiky, z~ktorých každá mapuje na odlišnú sanitizačnú stratégiu na Elm strane a odlišnú metódu vkladania na JavaScript strane. Tabuľka~\ref{tab:security-policies} sumarizuje politiky.
 
 \begin{table}[h]
     \centering
@@ -344,7 +344,7 @@ Obrázok~\ref{fig:policy-mapping} zobrazuje komplexné mapovanie politík naprie
 
 Návrh API je postavený na algebraickom dátovom type \texttt{SecurityPolicy} s~presne štyrmi variantmi. Toto dizajnové rozhodnutie poskytuje kompilátorovú záruku (validácia H2): odoslanie dát bez explicitnej politiky je typová chyba — kompilátor odmietne kód, kde vývojár zabudne na výber politiky. Zároveň API vyžaduje iba dva argumenty — politiku a dáta — čo minimalizuje kognitívne zaťaženie. Vývojár nahradí priame portové volania za volania \texttt{Port.sendString}, čo je minimálna zmena v existujúcom kóde (validácia H3). Politika \texttt{Passthrough} existuje ako explicitný opt-out — je lepšie, aby vývojár vedome zvolil „bez sanitizácie" cez pomenovaný variant, než aby implicitne obišiel knižnicu vytvorením vlastného portu.
 
-\subsection{Návrh sanitizačného enginu — tokenizer pipeline}
+\subsection*{Návrh sanitizačného enginu — tokenizer pipeline}
 
 Pôvodná implementácia (popísaná v sekcii~\ref{sec:limitations-regex}) používala regulárne výrazy na filtrovanie HTML. Bates et al.\ \parencite{bates2010regular} formálne dokázali, že regulárne výrazy sú inherentne nedostatočné pre filtrovanie ľubovoľného HTML: regex operuje na surových bajtoch vstupného reťazca a môže byť prekonaný obfuskačnou technikou, ktorá spôsobí, že prehliadač vidí iný obsah ako regex.
 
@@ -373,7 +373,7 @@ Navrhujeme preto tokenizer-based sanitizačný engine, ktorý pracuje na rovnak�
     \node[data, below=0.8cm of tokenize] (tokens) {List Token\\\scriptsize TText $|$ TOpen $|$\\TClose $|$ TRaw};
 
     % Step 2 - filter
-    \node[stepbox, fill=orange!10, draw=orange!60, right=1.4cm of tokens] (filter) {\textbf{Filtrovanie}\\allowlist +\\skip-mode};
+    \node[stepbox, fill=orange!10, draw=orange!60, below=1.4cm of tokens] (filter) {\textbf{Filtrovanie}\\allowlist +\\skip-mode};
 
     % Step 3 - render
     \node[stepbox, fill=green!10, draw=green!60!black, right=0.8cm of filter] (render) {\textbf{Renderer}\\rekonštrukcia\\bezpečného HTML};
@@ -402,7 +402,7 @@ Tokenizer navrhujeme ako rekurzívny zostup, single-pass algoritmus, ktorý konz
 
 Filtrovanie implementuje \textit{skip-mode} mechanizmus: keď filter narazí na element z množiny \texttt{rawTextElements}, vstúpi do režimu preskakovania a zahodí všetky tokeny až po zodpovedajúci zatvárací tag, pričom správne sleduje hĺbku vnorenia (napr. vnorené \texttt{<svg>} v SVG). Tento prístup garantuje, že elementy schopné spúšťať skripty sú zahodené vrátane ich celého obsahu — nie iba samotné tagy.
 
-\subsection{Prakticky priklad navrhovanej funkcionality tokenizera}
+\subsection*{Prakticky priklad navrhovanej funkcionality tokenizera}
 
 \subsubsection*{HTML vstup}
  
@@ -414,13 +414,14 @@ Filtrovanie implementuje \textit{skip-mode} mechanizmus: keď filter narazí na 
 </div>
 \end{lstlisting}
  
-\subsubsection*{Faza 1: Tokenizacia}
+\subsubsection*{Faza 1: Tokenizácia}
  
-Algoritmus cita vstupny retazec \textbf{zlava doprava}, znak po znaku. Ked natrafi na \texttt{<}, 
-rozhodne sa podla nasledujuceho znaku, ci ide o otvaracie tagy, zatvaracie tagy, komentar alebo iny konstrukt.
- 
+Algoritmus číta vstupný reťazec \textbf{zľava doprava}, znak po znaku. Ak natrafí na \texttt{<}, 
+rozhodne sa podľa nasledujucého znaku, či ide o otvaracie tagy, zatvaracie tagy, komentar alebo iný konštrukt.
+
+
 \begin{algorithm}[H]
-\caption{Tokenizacia HTML vstupneho retazca}
+\caption{Tokenizacia HTML vstupného reťazca}
 \begin{algorithmic}[1]
 \Function{Tokenize}{$input$}
     \State $tokens \gets \{\}$
@@ -457,7 +458,9 @@ rozhodne sa podla nasledujuceho znaku, ci ide o otvaracie tagy, zatvaracie tagy,
 \end{algorithmic}
 \end{algorithm}
  
-\subsubsection*{Vysledok tokenizacie}
+\subsubsection*{Vysledok tokenizácie}
+
+Výsledkom procesu tokenizácie je zoznam objektov odzrkadlujúci štruktúru textu.
  
 \begin{lstlisting}[language=Python, breaklines=true]
 tokens = [
@@ -474,11 +477,11 @@ tokens = [
 ]
 \end{lstlisting}
 
-\subsubsection*{Faza 2: Filtrovanie so Skip-Mode}
+\subsubsection*{Fáza 2: Filtrovanie s možnosťou preskakovania (Skip---Mode)}
 
-Filtrovanie pristupuje k tokenom sekvenčne a sleduje, ci sa nachadzame v rezime preskakovania. 
-Ked filter narazí na element z mnoziny \textit{rawTextElements}, vstúpi do rezima preskakovania 
-a zahodí všetky tokeny až po zodpovedajúci zatváracie tag.
+Filtrovanie pristupuje k tokenom sekvenčne a sleduje, či sa nachádzame v režime preskakovania. 
+
+Keď filter narazí na element z množiny nepovolených značiek, vstúpi do režimu preskakovania a zahodí všetky tokeny až po zodpovedajúci zatváracie tag.
  
 \begin{algorithm}
 \caption{Filtrovanie s mechanizmom skip-mode}
@@ -535,14 +538,14 @@ a zahodí všetky tokeny až po zodpovedajúci zatváracie tag.
 Citam token po tokene:
  
 |- TOpen("div", {"class": "safe"})
-|  +- PROVEĎ (div je bezpečný)
+|  +- Pokračujem (div je bezpečný)
  
 |- TText("  Bezpečný text  ")
-|  +- PROVEĎ (mimo skip-modu)
+|  +- Pokračujem (mimo skip-modu)
  
 |- TOpen("script", {})
 |  +- JE v rawTextElements
-|  +- AKTIVUJ SKIP-MODE
+|  +- Aktivuj SKIP-MODE
 |     skipDepth = 1, skipTag = "script"
  
 |- TText("alert('hacker!')")
@@ -554,111 +557,32 @@ Citam token po tokene:
 |  +- DEAKTIVUJ SKIP-MODE
  
 |- TText("  ")
-|  +- PROVEĎ (skip-mode je vypnutý)
+|  +- Pokračujem (skip-mode je vypnutý)
  
 |- TOpen("p", {})
-|  +- PROVEĎ (p je bezpečný)
+|  +- Pokračujem (p je bezpečný)
  
 |- TText("Iny text")
-|  +- PROVEĎ
+|  +- Pokračujem
  
 |- TClose("p")
-|  +- PROVEĎ
+|  +- Pokračujem
  
 +- TClose("div")
-   +- PROVEĎ
+   +- Pokračujem
 \end{lstlisting}
  
-\subsubsection*{Vystup po filtrovaní}
+\subsubsection*{Výstup po filtrovaní}
  
 \begin{lstlisting}[language=HTML]
 <div class="safe">
   Bezpecny text
-  
   <p>Iny text</p>
 </div>
 \end{lstlisting}
  
-\section*{Zlozitejší príklad: Vnorené nebezpečné elementy}
- 
-\subsubsection*{HTML vstup}
- 
-\begin{lstlisting}[language=HTML]
-<div>
-  <svg>
-    <script>hacker code</script>
-  </svg>
-</div>
-\end{lstlisting}
- 
-\subsubsection*{Spracovanie so sledovanou hlbkou}
- 
-\begin{lstlisting}[language=Python, breaklines=true]
-Tokeny:
-[
-  TOpen("div"),
-  TOpen("svg"),           // rawTextElement
-  TText("\n    "),
-  TOpen("script"),
-  TText("hacker code"),
-  TClose("script"),
-  TClose("svg"),
-  TClose("div")
-]
- 
-Filtrovanie:
- 
-|- TOpen("div") --> PROVEĎ
- 
-|- TOpen("svg")
-|  +- JE v rawTextElements
-|  +- skipMode = True, skipTag = "svg", skipDepth = 1
-|  +- ZAHODÍM tag
- 
-|- TText("\n    ")
-|  +- skipDepth = 1 --> ZAHODÍM
- 
-|- TOpen("script")
-|  +- skipDepth = 1 (nested)
-|  +- ZAHODÍM
- 
-|- TText("hacker code")
-|  +- skipDepth = 1 --> ZAHODÍM
- 
-|- TClose("script")
-|  +- tag != skipTag ("svg") --> ZAHODÍM
- 
-|- TClose("svg")
-|  +- tag == skipTag AND skipDepth = 1
-|  +- skipDepth = 0
-|  +- skipMode = False
-|  +- ZAHODÍM tag
- 
-+- TClose("div") --> PROVEĎ
-\end{lstlisting}
- 
-\subsubsection*{Vystup}
- 
-\begin{lstlisting}[language=HTML]
-<div></div>
-\end{lstlisting}
- 
-Cela \texttt{<svg>} vrátane jej obsahu bola zahodená!
- 
-\subsubsection*{Prečo je to bezpečné?}
- 
-\begin{enumerate}
-    \item \textbf{Tokenizacia} rozdeluje HTML na jasne, diskretne časti 
-    
-    \item \textbf{Skip-mode s hlbkou} garantuje, že keď vidíme nebezpečný element, 
-    zahodíme všetko až do zodpovedajúceho zatváracieho tagu, vrátane vnorených tagov
-    
-    \item Nič z obsahu škodlivého elementu sa nedostane ďalej do spracovania
-    
-    \item Hlbka (depth) zabezpečuje správne spárování vnorených elementov rovnakého typu
-\end{enumerate}
 
-\subsection{Návrh allowlistov a kategorizácia elementov}
+\subsection*{Návrh allowlistov a kategorizácia elementov}
 
 Allowlist-based prístup (whitelist) je navrhnutý v súlade s odporúčaniami OWASP \parencite{owasp2023prevention}: explicitne povoliť bezpečné konštrukcie je robustnejšie ako snažiť sa zakázať všetky nebezpečné (blacklist), pretože nové útočné vektory sa objavujú rýchlejšie, ako je možné aktualizovať zoznam zakázaných konštrukcií.
 
@@ -705,14 +629,14 @@ Atribúty sú navrhnuté v trojúrovňovom modeli:
     \item \textbf{Všetko ostatné} — zahodené. Špeciálne \texttt{on*} atribúty (event handlery) sú zámerné vynechané — nie sú ani v jednom allowliste.
 \end{enumerate}
 
-\subsection{Návrh validácie URL}
+\subsection*{Návrh validácie URL}
 
 Validácia URL adresuje problém, kde jednoduchá kontrola schémy (\texttt{javascript:}, \texttt{data:}, \texttt{vbscript:}) môže byť obídená obfuskáciou. Podľa WHATWG URL špecifikácie prehliadače ignorujú určité znaky pred parsovaním URL — útočník môže vložiť tabulátory, nové riadky alebo null bajty do schémy (napr. \texttt{java\textbackslash tscript:}) a prehliadač ich pred vykonaním odstráni.
 
 Navrhujeme preto dvojkrokovú validáciu:
 
 \begin{enumerate}
-    \item \textbf{Normalizácia:} Vstupný URL sa orezáva (trim) a stripujú sa znaky, ktoré prehliadače ignorujú: null bajty (\texttt{\textbackslash u\{0000\}}), tabulátory (\texttt{\textbackslash t}), nové riadky (\texttt{\textbackslash n}), carriage returns (\texttt{\textbackslash r}).
+    \item \textbf{Normalizácia:} Vstupný URL sa orezáva (trim) a orezávajú  sa znaky, ktoré prehliadače ignorujú: null bajty (\texttt{\textbackslash u\{0000\}}), tabulátory (\texttt{\textbackslash t}), nové riadky (\texttt{\textbackslash n}), carriage returns (\texttt{\textbackslash r}).
     \item \textbf{Kontrola schémy:} Po normalizácii sa konvertuje na lowercase a kontroluje sa, či URL začína blokovanou schémou. Navyše sa blokujú hodnoty začínajúce na \texttt{\&\#} — heuristika zachytávajúca entity-encoded schémy (\texttt{\&\#106;avascript:} $\rightarrow$ \texttt{javascript:} po dekódovaní HTML parserom).
 \end{enumerate}
 
@@ -738,7 +662,7 @@ Tabuľka~\ref{tab:url-validation-design} ilustruje navrhované správanie valid�
     \end{tabularx}
 \end{table}
 
-\subsection{Návrh viacvrstvovej obrany (defence-in-depth)}
+\subsection*{Návrh viacvrstvovej obrany (defence-in-depth)}
 
 Žiadny jednotlivý sanitizačný mechanizmus nie je dostatočný proti všetkým známym vektorom. Heiderich et al.\ \parencite{heiderich2013mxss} ukázali, že mutation XSS (mXSS) špecificky zneužíva medzeru medzi parserom sanitizéra a parserom prehliadača. Navrhujeme preto dvojvrstvovú architektúru, kde dve nezávislé sanitizačné vrstvy používajú odlišné prístupy k parsovaniu.
 
@@ -746,6 +670,7 @@ Obrázok~\ref{fig:defence-in-depth} znázorňuje navrhovaný model viacvrstvovej
 
 \begin{figure}[h]
     \centering
+    \resizebox{\textwidth}{!}{
     \begin{tikzpicture}[
         node distance=0.6cm and 1.2cm,
         layer/.style={draw, rounded corners=3pt, minimum width=3.4cm, minimum height=1.0cm, align=center, font=\small},
@@ -775,18 +700,20 @@ Obrázok~\ref{fig:defence-in-depth} znázorňuje navrhovaný model viacvrstvovej
     \node[note, below=0.4cm of pass2] {Natívny DOM parser\\Re-serializácia\\Aktuálne pravidlá prehliadača};
 
     \end{tikzpicture}
+    }
     \caption{Návrh viacvrstvovej obrany. Dva nezávislé sanitizačné pasy využívajú odlišné prístupy k parsovaniu — bypass, ktorý oklame jeden, je nepravdepodobný pre druhý.}
     \label{fig:defence-in-depth}
 \end{figure}
 
 Kontrakt medzi vrstvami je nasledovný: Elm tokenizer je prvý filter operujúci v čistom Elme ešte pred portovou hranicou — nerobí žiadne predpoklady o prehliadačových parsing pravidlách, a preto je nezávislý od implementácie prehliadača. DOMPurify je druhý filter na JavaScript strane — re-parsuje už-filtrovaný HTML pomocou natívneho DOM parsera prehliadača, a tým zachytáva presne tie mutácie, ktoré by mohol prehliadač vykonať pri interpretácii HTML. Žiadna jednotlivá vrstva nie je dostatočná pre všetky útočné plochy; obe vrstvy spolu redukujú riziko na blízko-nule pre všetky známe techniky.
 
-\subsection{Architektúra toku dát}
+\subsection*{Architektúra toku dát}
 
 Obrázok \ref{fig:middleware-flow} znázorňuje kompletný tok dát cez finálnu architektúru middlewaru, vrátane oboch sanitizačných pasov.
 
 \begin{figure}[h]
     \centering
+    \resizebox{\textwidth}{!}{
     \begin{tikzpicture}[
         node distance=0.8cm and 1.0cm,
         box/.style={draw, rounded corners, minimum width=2.2cm, minimum height=0.85cm, align=center, font=\small},
@@ -828,18 +755,19 @@ Obrázok \ref{fig:middleware-flow} znázorňuje kompletný tok dát cez finálnu
     % Brace above indicating Elm vs JS boundary
     \draw[decorate, decoration={brace, amplitude=5pt, raise=0.7cm}, thick, draw=green!60!black]
         (rawdata.north west) -- (portboundary.north west)
-        node[midway, above=0.9cm, font=\small, text=green!60!black] {Elm — bezpečná zóna};
+        node[midway, above=0.9cm, font=\small, text=green!60!black] {Elm};
 
     \draw[decorate, decoration={brace, amplitude=5pt, raise=0.7cm}, thick, draw=gray!60]
         (portboundary.north east) -- (dom.north east)
-        node[midway, above=0.9cm, font=\small, text=gray!60] {JavaScript};
+        node[midway, above=0.9cm, font=\small, text=gray!60] {JS};
 
     \end{tikzpicture}
+    }
     \caption{Kompletný tok dát cez Port.Middleware s dvomi sanitizačnými pasmi. Elm tokenizer je prvý pas (pred portovou hranicou); DOMPurify je druhý nezávislý pas (po portovej hranici).}
     \label{fig:middleware-flow}
 \end{figure}
 
-\subsection{Validácia hypotézy}
+\subsection*{Validácia hypotézy}
 
 Iterácia 3 validuje všetky tri podtvrdenia hypotézy:
 
@@ -875,22 +803,20 @@ Tabuľka \ref{tab:tech-comparison} zasadzuje náš POC do kontextu existujúcich
 \section{Identifikované obmedzenia návrhu}
 \label{sec:design-limitations}
 
-Akademická integrita vyžaduje explicitné pomenovanie obmedzení návrhu, ktoré definujú rozsah budúcich prác.
-
-\subsection{Pôvodný regex-based sanitizačný engine}
+\subsection*{Pôvodný regex-based sanitizačný engine}
 \label{sec:limitations-regex}
 
 Pôvodná verzia sanitizačného enginu používala regulárne výrazy — prístup, o ktorom Bates et al.\ \parencite{bates2010regular} dokázali, že je inherentne bypassovateľný pre ľubovoľné HTML. Toto obmedzenie bolo adresované návrhom tokenizer-based enginu popísaným v sekcii~5.6.4. Regex engine je zachovaný ako \texttt{sanitizeRegex} pre porovnávaciu evaluáciu (nie pre produkčné použitie). Napriek tomuto zlepšeniu tokenizer nie je spec-compliantný HTML5 parser — zostávajúce medzery sú zdokumentované v Kapitole~6.
 
-\subsection{Vstupný vektor nie je pokrytý}
+\subsection*{Vstupný vektor nie je pokrytý}
 
 Náš POC sa zameriava výhradne na \textit{výstupný vektor} (Elm $\rightarrow$ JS). Vstupný vektor (JS $\rightarrow$ Elm) vyžaduje doplnkovú JSON schémovú validáciu, čo definuje ďalší smer výskumu.
 
-\subsection{Závislosť na disciplíne vývojára}
+\subsection*{Závislosť na disciplíne vývojára}
 
 Middleware nemôže vynútiť svoje vlastné použitie. Ak vývojár obíde knižnicu (vytvorí vlastný port modul alebo použije \texttt{Passthrough} pre nesprávne dáta), bezpečnostné záruky sú stratené. Toto je inherentné obmedzenie akéhokoľvek opt-in bezpečnostného nástroja.
 
-\subsection{Neúplné dekódovanie HTML entít}
+\subsection*{Neúplné dekódovanie HTML entít}
 
 Tokenizer nedekóduje HTML character references (napr.\ \texttt{\&\#106;} $\rightarrow$ \texttt{j}) pred spracovaním. To znamená, že entity-encoded payloady vo vnútri hodnôt atribútov môžu potenciálne obísť allowlist kontroly tokenizera. Funkcia \texttt{isSafeUrl} toto čiastočne mitiguje pre URL atribúty — blokuje hodnoty začínajúce na \texttt{\&\#} — ale komplexné riešenie by vyžadovalo integráciu HTML entity dekódera priamo do tokenizera.
 

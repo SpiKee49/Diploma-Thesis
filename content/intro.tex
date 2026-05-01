@@ -10,6 +10,26 @@ Jazyk \textbf{Elm} \parencite{czaplicki2012elm} predstavuje zaujímavý prípad 
 
 Táto práca predstavuje iteratívnu dizajnovú štúdiu, ktorej primárnym cieľom nie je jediný finálny artefakt, ale \textit{proces} iteratívneho navrhovania bezpečnostného nástroja pre vývojárov na prevenciu XSS na hranici Elm--JavaScript. Sledujúc metodológiu Design Science Research (DSR) \parencite{hevner2004design,peffers2008design}, formulujeme výskumnú hypotézu, systematicky analyzujeme ekosystém Elm na identifikáciu jeho bezpečnostných plôch a hodnotíme tri progresívne spresnené architektonické prístupy. Výsledný policy-based port middleware slúži ako proof-of-concept (POC), ktorý validuje našu hypotézu.
 
+\section*{Ciele práce}
+
+\textbf{Primárny cieľ} práce je navrhnúť a implementovať knižnicu pre jazyk Elm, ktorá presadzuje sanitizáciu XSS na portovej hranici Elm--JavaScript prostredníctvom typového systému počas kompilácie — bez nutnosti zásahov do existujúceho kódu aplikácie. Úspešnosť je merateľná: knižnica musí zachytiť minimálne rovnaké spektrum XSS vektorov ako referenčná knižnica DOMPurify pri porovnateľnom výkonovom profile.
+
+Na dosiahnutie primárneho cieľa sleduje práca šesť \textbf{sekundárnych cieľov}:
+
+\begin{enumerate}
+    \item \textbf{Systematicky analyzovať XSS útoky a existujúce obranné mechanizmy.} Klasifikovať typy XSS (Reflected, Stored, DOM-based), identifikovať ich útočné vektory a zhodnotiť efektivitu dostupných obranných prístupov.
+
+    \item \textbf{Analyzovať bezpečnostný model jazyka Elm a identifikovať jeho bezpečnostné medzery.} Určiť, ktoré vrstvy ochrany Elm poskytuje natívne a kde — konkrétne na portovej hranici — tieto záruky absentujú.
+
+    \item \textbf{Porovnať prístupy k XSS ochrane v hlavných JavaScriptových frameworkoch s Elmom.} Uviesť React, Angular, Vue.js a Svelte do kontextu a zdôvodniť, prečo portová hranica Elmu predstavuje unikátnu a dosiaľ neriešenú bezpečnostnú medzeru.
+
+    \item \textbf{Validovať existenciu zneužiteľných XSS vektorov na portovej hranici.} Zostrojiť proof-of-concept útok, ktorý demonštruje reálnu zneužiteľnosť hranice, a tým empiricky odôvodniť výskumnú hypotézu.
+
+    \item \textbf{Navrhnúť a implementovať policy-based port middleware ako proof-of-concept.} Prostredníctvom troch progresívne spresnených dizajnových iterácií (typový alias, nepriehľadný typ, middleware s politikami) dospieť k architektúre, ktorá presadzuje sanitizáciu deklaratívne a kompatibilne s existujúcim Elm kódom.
+
+    \item \textbf{Empiricky evaluovať riešenie voči známym XSS vektorom a porovnať s DOMPurify.} Otestovať finálnu implementáciu na sade minimálne 80 XSS payloadov pokrývajúcich všetky identifikované vektory a kvantifikovať mieru zachytenia v porovnaní s referenčnou knižnicou.
+\end{enumerate}
+
 \section*{Štruktúra práce}
 
 Práca je organizovaná nasledovne:
@@ -17,11 +37,13 @@ Práca je organizovaná nasledovne:
 \begin{description}
     \item[\textbf{Kapitola 2 — Súvisiaca práca}] mapuje existujúci výskum v piatich oblastiach: prevencia XSS cez softvérový dizajn, kontextovo závislá sanitizácia, typové systémy pre webovú bezpečnosť, bezpečnosť na jazykových hraniciach a obrany na úrovni prehliadača.
 
-    \item[\textbf{Kapitola 3 — Analýza jazyka Elm}] analyzuje interné bezpečnostné mechanizmy Elmu, identifikuje portovú hranicu ako bezpečnostnú medzeru a porovnáva Elm s hlavnými JavaScriptovými frameworkmi.
+    \item[\textbf{Kapitola 3 — Analýza problému}] charakterizuje XSS ako problémovú doménu: klasifikuje typy útokov, popisuje útočné vektory a dopady, a zasadzuje problém do kontextu moderného webového vývoja.
 
-    \item[\textbf{Kapitola 4 — Výskumná hypotéza a návrh riešenia}] formuluje výskumnú hypotézu a tri podtvrdenia, overuje existenciu útočných vektorov, popisuje tri dizajnové iterácie s ich hodnotením a prezentuje finálnu architektúru policy-based middleware vrátane vizualizácií a porovnávacích tabuliek.
+    \item[\textbf{Kapitola 4 — Bezpečnostná analýza jazyka Elm a porovnanie s front-end frameworkmi}] analyzuje interné bezpečnostné mechanizmy Elmu, identifikuje portovú hranicu ako bezpečnostnú medzeru a porovnáva Elm z hľadiska XSS odolnosti s hlavnými JavaScriptovými frameworkmi.
 
-    \item[\textbf{Kapitola 5 — Implementácia POC}] detailne popisuje realizáciu finálneho middleware: modul \texttt{Port.Middleware}, sanitizačný engine, JavaScript handler a demo aplikáciu.
+    \item[\textbf{Kapitola 5 — Výskumná hypotéza a návrh riešenia}] formuluje výskumnú hypotézu a tri podtvrdenia, overuje existenciu útočných vektorov, popisuje tri dizajnové iterácie s ich hodnotením a prezentuje finálnu architektúru policy-based middleware vrátane vizualizácií a porovnávacích tabuliek.
 
-    \item[\textbf{Kapitola 6 — Záver}] sumarizuje prínosy, validuje výskumnú hypotézu a definuje cestu k produkčne pripravenému nástroju.
+    \item[\textbf{Kapitola 6 — Implementácia POC}] detailne popisuje realizáciu finálneho middleware: modul \texttt{Port.Middleware}, sanitizačný engine, JavaScript handler a demo aplikáciu.
+
+    \item[\textbf{Kapitola 7 — Záver}] sumarizuje prínosy, validuje výskumnú hypotézu a definuje cestu k produkčne pripravenému nástroju.
 \end{description}

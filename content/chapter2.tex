@@ -6,13 +6,13 @@ Táto kapitola plní dve funkcie. V prvej časti analyzujeme bezpečnostný mode
 
 \section{Interné bezpečnostné mechanizmy jazyka Elm}
 
-\subsection{Renderovací systém a ochrana pred XSS}
+\subsection*{Renderovací systém a ochrana pred XSS}
 
 Elm generuje HTML výhradne prostredníctvom svojho typového systému. Funkcia \texttt{Html.text} vkladá dynamický obsah do DOM ako textový uzol (TextNode), nie ako HTML. To znamená, že reťazec \texttt{"<script>alert(1)</script>"} sa zobrazí ako čistý text viditeľný na stránke, nie ako spustiteľný skript \parencite{elmguide2023html}.
 
 Toto správanie je garantované štruktúrou typového systému: všetky Elm funkcie pre prácu s HTML (napr. \texttt{Html.div}, \texttt{Html.p}) akceptujú iba hodnoty typov \texttt{Html msg} alebo \texttt{Attribute msg}, nie surové reťazce. Vývojár nemôže omylom predať reťazec priamo do DOM bez toho, aby prešiel cez jednu z týchto funkcií.
 
-\subsection{Virtual DOM a regex-based guards}
+\subsection*{Virtual DOM a regex-based guards}
 
 Skompilovaný Elm runtime obsahuje ďalšiu vrstvu obrany: regex-based zábrany vo Virtual DOM, ktoré pri aplikovaní zmien do reálneho DOM-u interceptujú:
 
@@ -25,27 +25,27 @@ Skompilovaný Elm runtime obsahuje ďalšiu vrstvu obrany: regex-based zábrany 
 
 Bates et al.\ \parencite{bates2010regular} varujú, že regex-based XSS filtre na strane klienta sú inherentne krehké pri aplikácii na ľubovoľné HTML reťazce. V kontexte Elm Virtual DOM sú tieto zábrany efektívnejšie, pretože operujú na štruktúrovanom, typovo bezpečnom vstupe — nie na arbitrárnom HTML. Elm aplikácia nikdy nemôže predať prehliadaču surový HTML reťazec bez toho, aby explicitne prešla cez tieto zábrany.
 
-\subsection{Neprítomnosť priameho prístupu k DOM}
+\subsection*{Neprítomnosť priameho prístupu k DOM}
 
 Elm neumožňuje priamu manipuláciu s DOM-om z kódu aplikácie. Všetky zmeny v zobrazení prechádzajú cez Elm runtime, ktorý vyhodnotí rozdiel medzi starým a novým Virtual DOM stromom a aplikuje minimálne zmeny. Táto architektúra eliminuje celú triedu DOM-based XSS útokov, kde útočník manipuluje s DOM priamo cez JavaScript.
 
-\subsection{Zraniteľnosť v elm/virtual-dom}
+\subsection*{Zraniteľnosť v elm/virtual-dom}
 
 Engels \parencite{jfmengels2022vuln} zdokumentoval konkrétnu zraniteľnosť v balíku \texttt{elm/virtual-dom}, kde bolo možné obísť VDom zábrany prostredníctvom špeciálne zostrojeného vstupu. Táto zraniteľnosť bola opravená, ale demonštruje dôležitý princíp: žiadna ochrana nie je absolútna a obrana do hĺbky (defense-in-depth) je nevyhnutná.
 
 \section{Portová hranica ako bezpečnostná medzera}
 
-\subsection{Architektúra portov}
+\subsection*{Architektúra portov}
 
 Elm komunikuje s JavaScriptom prostredníctvom \textit{portov} — typovaných kanálov, ktoré serializujú Elm hodnoty do JSON na vstupe aj výstupe \parencite{feldman2020elm}. Porty sú zámerným dizajnovým rozhodnutím: Elm nemôže predvídať, ako externý JavaScript použije prijaté dáta, a preto neaplikuje žiadnu sanitizáciu v smere Elm $\rightarrow$ JavaScript.
 
 Táto explicitná absencia sanitizácie je dokumentovaná v oficiálnom Elm guide \parencite{elmguide2023html} a tvorí jadro problému, ktorý riešime.
 
-\subsection{Chýbajúce štandardné riešenie}
+\subsection*{Chýbajúce štandardné riešenie}
 
-Na rozdiel od situácie v JavaScriptových frameworkoch, kde existujú knižnice ako DOMPurify \parencite{heiderich2017dompurify} alebo štandardy ako Trusted Types \parencite{kotowicz2024trustedtypes}, v Elm ekosystéme neexistuje žiadny štandardný balík na sanitizáciu portovej komunikácie. Petersen et al.\ \parencite{Petersen2020} empiricky potvrdili, že 68\,\% z 50 analyzovaných populárnych Elm aplikácií nemá dostatočnú validáciu dát prichádzajúcich cez porty. Toto číslo ešte nezahŕňa smer odchádzajúcich dát (Elm $\rightarrow$ JS), ktorý je primárnym predmetom nášho výskumu.
+Na rozdiel od situácie v JavaScriptových frameworkoch, kde existujú knižnice ako DOMPurify \parencite{heiderich2017dompurify} alebo štandardy ako Trusted Types \parencite{kotowicz2024trustedtypes}, v Elm ekosystéme neexistuje žiadny štandardný balík na sanitizáciu portovej komunikácie. Oficiálny Elm guide \parencite{elmguide2023html} portovú hranicu explicitne označuje ako priestor, kde zodpovednosť za bezpečnosť prechádza na vývojára, bez akejkoľvek vstavanej podpory. Absencia štandardného riešenia je o to závažnejšia, že smer odchádzajúcich dát (Elm $\rightarrow$ JS) nie je pokrytý žiadnym existujúcim nástrojom v ekosystéme a je primárnym predmetom nášho výskumu.
 
-\subsection{Dva primárne útočné vektory}
+\subsection*{Dva primárne útočné vektory}
 
 Na základe analýzy architektúry Elm sme identifikovali dva primárne útočné vektory:
 
@@ -72,6 +72,7 @@ Aby sme zasadili Elm do kontextu, stručne zhrnieme prístupy hlavných front-en
         React & Áno & \texttt{dangerouslySetInnerHTML} & N/A \\
         Angular & Áno & \texttt{bypassSecurityTrust...} & N/A \\
         Vue.js & Áno & \texttt{v-html} & N/A \\
+        Svelte & Áno & \texttt{\{@html ...\}} & N/A \\
         DOMPurify & Runtime & N/A & Len JS strana \\
         Trusted Types & Runtime & N/A & Prehliadač \\
         Elm (bez nástroja) & Áno & Žiadne & \textbf{Nechránená} \\
@@ -80,19 +81,27 @@ Aby sme zasadili Elm do kontextu, stručne zhrnieme prístupy hlavných front-en
     \end{tabularx}
 \end{table}
 
-\subsection{React}
+\subsection*{React}
 
 React automaticky escapuje obsah vložený cez JSX syntaxu \texttt{\{expression\}}, čo zabraňuje väčšine XSS. Explicitným únikovým ventilom je atribút \texttt{dangerouslySetInnerHTML}, ktorý názvom signalizuje riziko a vyžaduje vedomé rozhodnutie vývojára. React neposkytuje ochranu pre URL atribúty ako \texttt{href} — reťazec \texttt{javascript:alert(1)} môže prejsť bez upozornenia.
 
-\subsection{Angular}
+\subsection*{Angular}
 
 Angular implementuje komplexnejší sanitizačný systém, ktorý rozlišuje päť kontextov: HTML, STYLE, SCRIPT, URL a RESOURCE\_URL. Service \texttt{DomSanitizer} poskytuje API na explicitné označenie obsahu ako bezpečného. Ahead-of-Time (AOT) kompilácia analyzuje šablóny počas zostavenia. Napriek tomu má Angular \textit{escape hatche} cez \texttt{bypassSecurityTrustHtml} a podobné metódy, ktoré pri nesprávnom použití eliminujú všetku ochranu.
 
-\subsection{Vue.js}
+\subsection*{Vue.js}
 
 Vue.js používa automatické escapovanie pri štandardnej interpolácii (\texttt{\{\{ value \}\}}). Direktíva \texttt{v-html} slúži ako explicitný bypass pre vkladanie HTML obsahu a je dokumentovaná ako potenciálne nebezpečná. Vue poskytuje lepšiu ochranu URL atribútov ako React, ale stále nie dokonalú.
 
-\subsection{Spoločný vzor a kontrast s Elmom}
+\subsection*{Svelte}
+
+Svelte pristupuje k XSS ochrane odlišne od ostatných frameworkov: namiesto runtime sanitizácie kompiluje šablóny priamo na vanilla JavaScript. Výrazy vložené cez štandardnú syntaxu \texttt{\{expression\}} sú pri kompilácii automaticky escapované — generovaný kód používa \texttt{textContent} namiesto \texttt{innerHTML}, čo eliminuje XSS pri bežnom použití.
+
+Escape hatch predstavuje direktíva \texttt{\{@html rawContent\}}, ktorá vloží reťazec priamo ako surové HTML bez akejkoľvek sanitizácie. Svelte neposkytuje vstavaný sanitizér; dokumentácia explicitne upozorňuje, že vývojár je zodpovedný za sanitizáciu vstupu pred použitím \texttt{@html} — napríklad pomocou knižnice DOMPurify \parencite{heiderich2017dompurify}.
+
+Svelte tak sleduje rovnaký vzor ako React, Angular a Vue.js: automatická ochrana pri štandardnom použití s explicitným, vizuálne výrazným mechanizmom obídenia. Absencia vstavaného sanitizéra pre \texttt{@html} je vedomý dizajnový kompromis v prospech minimalizmu a veľkosti výsledného bundle.
+
+\subsection*{Spoločný vzor a kontrast s Elmom}
 
 Všetky tri frameworky zdieľajú rovnaký vzor: automatická ochrana s explicitným mechanizmom obídenia. Kľúčový rozdiel je, že tieto frameworky sú knižnice postavené nad JavaScriptom — ich ochrana je teda aplikovaná v rámci jedného jazykového prostredia. Elm je samostatný jazyk a jeho hranica s JavaScriptom je fundamentálne odlišná: je to hranica medzi dvoma jazykmi s rôznymi bezpečnostnými modelmi, bez akéhokoľvek predstaveného ochranného mechanizmu.
 

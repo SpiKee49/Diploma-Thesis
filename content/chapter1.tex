@@ -12,7 +12,7 @@ Cross-Site Scripting patrí medzi najstaršie známe webové zraniteľnosti. Prv
 
 V raných 2000s rokoch, keď vznikali prvé webové aplikácie s dynamickým obsahom, nebolo povedomie o XSS takmer žiadne. Vývojári často používali priamy výstup používateľských vstupov bez akéhokoľvek ošetrenia. Štúdia z roku 2007 ukázala, že 68\,\% testovaných webových stránok bolo zraniteľných voči základným XSS útokom \parencite{grossman2007xss}.
 
-\subsection{Evolúcia útočných techník}
+\subsection*{Evolúcia útočných techník}
 
 \textbf{Fáza 1 (1999--2005): Základné útoky}
 
@@ -51,7 +51,7 @@ Súčasná éra sa vyznačuje úsilím o elimináciu XSS na úrovni frameworkov.
 
 \section{Typy XSS útokov}
 
-\subsection{Reflected XSS}
+\subsection*{Reflected XSS}
 
 Reflected XSS je typ útoku, kde škodlivý kód nie je uložený na serveri, ale je vrátený obeti prostredníctvom HTTP požiadavky \parencite{hydara2015current}. Tento typ útoku sa často využíva prostredníctvom URL, emailov alebo iných komunikačných kanálov, kde útočník dokáže presvedčiť obeť, aby klikla na špeciálne upravený odkaz.
 
@@ -61,7 +61,7 @@ Keď obeť klikne na takýto odkaz, skript je odoslaný na server ako časť po�
 
 Prevencia zahŕňa dôkladné overovanie a znefunkčnenie vstupov a výstupov \parencite{owasp2023cheatsheet}. Všetky údaje, ktoré sú dynamicky generované a odoslané ako súčasť HTTP odpovede, by mali byť znefunkčnené, aby sa predišlo spusteniu vloženého skriptu. Okrem toho je užitočné používať bezpečnostné hlavičky, ako je Politika bezpečnosti obsahu (CSP) \parencite{stamm2010reining}, ktoré môžu pomôcť obmedziť zdroje, z ktorých prehliadač môže načítavať a vykonávať skripty.
 
-\subsection{Stored XSS}
+\subsection*{Stored XSS}
 
 Stored XSS, známy aj ako perzistentný XSS, je nebezpečnejší ako Reflected XSS, pretože škodlivý skript je uložený na serveri a je doručený všetkým používateľom, ktorí si zobrazia infikovanú stránku \parencite{hydara2015current}. Tento typ útoku sa obvykle vyskytuje v aplikáciách, ktoré umožňujú používateľom odosielať údaje, ako sú komentáre, príspevky na fórach alebo používateľské profily.
 
@@ -71,7 +71,7 @@ Keď útočník vloží škodlivý skript do takéhoto vstupu a server ho ulož�
 
 Prevencia zahŕňa dôkladnú dezinfekciu používateľských vstupov pri ich uložení aj pri ich zobrazení \parencite{samuel2011context}. Všetky používateľské vstupy by mali byť považované za potenciálne nebezpečné a mali by byť ošetrené podľa kontextu, v ktorom budú použité. Okrem toho, aplikácia by mala používať hlavičky ako Politika bezpečnosti obsahu (CSP) \parencite{weichselbaum2016csp} na obmedzenie možností spustenia škodlivého kódu.
 
-\subsection{DOM-based XSS}
+\subsection*{DOM-based XSS}
 
 DOM-based XSS je útok, ktorý vzniká na strane klienta, keď skript manipuluje Document Object Model (DOM) spôsobom, ktorý spustí škodlivý kód \parencite{klein2005dombasedxss}. Tento typ útoku nevyžaduje, aby bol škodlivý kód uložený na serveri alebo poslaný ako súčasť odpovede. Namiesto toho sa zneužíva spôsob, akým JavaScript na stránke manipuluje s DOM.
 
@@ -81,7 +81,7 @@ DOM-based XSS je útok, ktorý vzniká na strane klienta, keď skript manipuluje
 
 Prevencia zahŕňa dôkladné overovanie a znefunkčnenie všetkých vstupov, ktoré sú použité na manipuláciu s DOM \parencite{melicher2018evalguard}. JavaScript by mal manipulovať s DOM bezpečne a používať bezpečné metódy na vloženie používateľských údajov. Okrem toho, používanie Politiky bezpečnosti obsahu môže pomôcť obmedziť možnosť spustenia škodlivého kódu z iných zdrojov \parencite{stamm2010reining}.
 
-\subsection{Mutation XSS (mXSS)}
+\subsection*{Mutation XSS (mXSS)}
 
 Mutation XSS je relatívne nový typ útoku objavený výskumníkmi Heiderichom et al.\ \parencite{heiderich2013mxss} v roku 2013. Tento útok využíva rozdiel medzi tým, ako server analyzuje HTML a ako ho analyzuje prehliadač, čo vedie k \textit{mutácii} dezinfikovaného obsahu späť na nebezpečný kód.
 
@@ -99,7 +99,7 @@ Mutation XSS je relatívne nový typ útoku objavený výskumníkmi Heiderichom 
 
 Tento typ útoku je obzvlášť nebezpečný, pretože obchádza dezinfekciu na strane servera zneužívaním rozdielov v logike analyzovania HTML medzi dezinfekčným programom a prehliadačom \parencite{heiderich2013mxss}.
 
-\subsection{Self-XSS a sociálne inžinierstvo}
+\subsection*{Self-XSS a sociálne inžinierstvo}
 
 Self-XSS je technika, kde útočník presvedčí obeť, aby do svojho vlastného prehliadača (napr. do Konzoly pre vývojárov) vložila škodlivý JavaScript kód. Hoci technicky nie je toto klasický XSS útok (keďže vyžaduje aktívnu účasť obete), predstavuje významnú hrozbu vďaka taktikám sociálneho inžinierstva.
 
@@ -139,7 +139,7 @@ Významné platformy ako Facebook implementovali ochranu vložením varovných s
 
 Pre efektívnu obranu proti XSS je potrebné pochopiť jeho technickú anatómiu \parencite{rodriguez2019xss}. Každý XSS útok pozostáva z troch kľúčových komponentov: bodu vloženia, útočného kódu a kontextu vykonávania.
 
-\subsection{Body vloženia a útočné kódy}
+\subsection*{Body vloženia a útočné kódy}
 
 \textbf{Bod vloženia} je miesto v aplikácii, kde útočník môže vložiť svoje dáta \parencite{hydara2015current}. Najčastejšie typy:
 
@@ -166,7 +166,7 @@ Referer: javascript:alert(1)
 document.cookie = "lang=<img src=x onerror=alert(1)>";
 \end{lstlisting}
 
-\subsection{Kontexty vykonávania}
+\subsection*{Kontexty vykonávania}
 
 Rovnaký útočný kód môže fungovať alebo zlyhať v závislosti od \textit{kontextu}, v ktorom je vložený \parencite{samuel2011context}. Identifikácia kontextu je kritická pre úspešný útok aj obranu.
 
@@ -223,7 +223,7 @@ Rovnaký útočný kód môže fungovať alebo zlyhať v závislosti od \textit{
 </style>
 \end{lstlisting}
 
-\subsection{Pokročilé útočné techniky}
+\subsection*{Pokročilé útočné techniky}
 
 \textbf{1. Polyglot XSS:}
 Polyglot je útočný kód, ktorý funguje vo viacerých kontextoch súčasne \parencite{lekies2015code}:
@@ -307,7 +307,7 @@ Existuje viac ako 100 HTML atribútov, ktoré môžu spustiť JavaScript \parenc
 <body oninput=alert(1)><input autofocus>
 \end{lstlisting}
 
-\subsection{Reálne príklady útokov}
+\subsection*{Reálne príklady útokov}
 
 \textbf{Prípad 1: Twitter Worm (2009):}
 
@@ -379,7 +379,7 @@ xmlhttp.send('profile_text=' + encodeURIComponent(payload));
 
 \section{Obranné mechanizmy a ich limitácie}
 
-\subsection{Validácia a sanitizácia vstupov}
+\subsection*{Validácia a sanitizácia vstupov}
 
 Validácia vstupov je prvou líniou obrany, ale má významné limitácie \parencite{owasp2023cheatsheet}.
 
@@ -411,7 +411,7 @@ sanitizeUsername('<script>alert(1)</script>')
 // Vysledok: 'scriptalert1script'
 \end{lstlisting}
 
-\subsection{Kódovanie výstupov (Output Encoding)}
+\subsection*{Kódovanie výstupov (Output Encoding)}
 
 Kódovanie výstupov je najefektívnejšia obrana, ale musí byť kontextovo špecifické \parencite{samuel2011context}.
 
@@ -462,7 +462,7 @@ const url = `/search?q=${encodeURL(userInput)}`;
 // Vysledok: /search?q=javascript%3Aalert(1)
 \end{lstlisting}
 
-\subsection{Content Security Policy (CSP)}
+\subsection*{Content Security Policy (CSP)}
 
 CSP je mocný obranný mechanizmus, ktorý obmedzuje, odkiaľ môžu byť načítané zdroje \parencite{stamm2010reining}.
 
@@ -509,7 +509,7 @@ Napriek svojej sile má CSP významné limitácie \parencite{weichselbaum2016csp
   \item \textbf{Adoptácia:} Iba 10\,\% webov používa CSP \parencite{weichselbaum2016csp}
 \end{enumerate}
 
-\subsection{HttpOnly a Secure cookies}
+\subsection*{HttpOnly a Secure cookies}
 
 HttpOnly flag zabraňuje prístupu k cookies cez JavaScript \parencite{west2016samesite}:
 
@@ -531,7 +531,7 @@ console.log(document.cookie);
   \item \texttt{SameSite=None}: Cookie je poslaný vždy (vyžaduje \texttt{Secure})
 \end{itemize}
 
-\subsection{Moderné frameworky a automatická ochrana}
+\subsection*{Moderné frameworky a automatická ochrana}
 
 \textbf{React:}
 
@@ -576,7 +576,7 @@ Vue tiež automaticky znefunkčňuje:
 <div v-html="userInput"></div>
 \end{lstlisting}
 
-\subsection{Trusted Types API}
+\subsection*{Trusted Types API}
 
 Trusted Types je nový webový štandard, ktorý sa snaží riešiť XSS na úrovni platformy \parencite{w3c2023trustedtypes}:
 
@@ -609,7 +609,7 @@ Content-Security-Policy:
   trusted-types myPolicy default;
 \end{lstlisting}
 
-\subsection{Detekcia a blokovanie na úrovni prehliadača}
+\subsection*{Detekcia a blokovanie na úrovni prehliadača}
 
 Prehliadače implementujú vstavané XSS filtre, ale ich účinnosť je obmedzená \parencite{pelizzi2012analyzing}:
 
@@ -628,186 +628,248 @@ Prehliadače implementujú vstavané XSS filtre, ale ich účinnosť je obmedzen
 \end{itemize}
 
 \section{Prečo je XSS stále problém?}
-
-Napriek viac ako 20 rokom povedomia zostáva XSS jednou z top 3 zraniteľností \parencite{owasp2021top10}. Prečo?
-
-\subsection{Komplexnosť moderných aplikácií}
-
-Moderná webová aplikácia je nepreberná zmes technológií \parencite{stackoverflow2023survey}:
-
-\begin{lstlisting}[language=JavaScript, caption={Typicky tech stack}, label={lst:typick-tech-stack-52}]
-// Frontend
-React/Vue/Angular + TypeScript
-Webpack/Vite bundler
-50+ npm zavislosti
-
-// Backend  
-Node.js/Python/PHP/Java
-REST/GraphQL API
-10+ third-party integracie
-
-// Infrastruktura
-Docker/Kubernetes
-CDN (Cloudflare/Akamai)
-Multiple microservices
-\end{lstlisting}
-
-Každá vrstva zavádza potenciálne bezpečnostné riziká.
-
-\subsection{Legacy kód a technický dlh}
-
-Štúdia WhiteSource \parencite{whitesource2022legacy}:
-\begin{itemize}
-  \item 67\,\% organizácií má kód starší ako 10 rokov
-  \item 85\,\% legacy systémov nemá pravidelné bezpečnostné audity
-  \item Priemerný čas na opravu zraniteľnosti: 38 dní (ale v legacy systémoch: 120+ dní)
-\end{itemize}
-
-\begin{lstlisting}[language=PHP, caption={Typicky legacy PHP kod}, label={lst:typick-legacy-php-k-d-53}]
-<!-- Napisany v 2008, stale v produkcii v 2024 -->
+\label{sec:preco-xss-stale-problem}
+ 
+Napriek viac ako dvom desaťročiam povedomia zostáva XSS jednou z troch najčastejších
+zraniteľností webových aplikácií~\parencite{owasp2021top10}. Príčiny nie sú primárne
+technické --- väčšina obranných mechanizmov je dobre zdokumentovaná --- ale systémové:
+vznikajú z interakcie medzi komplexnosťou moderných technologických zásobníkov, ľudskými
+faktormi a organizačnými tlakmi. V nasledujúcich podsekciách analyzujeme hlavné kategórie
+týchto príčin.
+ 
+% --------------------------------------------------------------------------
+\subsection*{Komplexnosť moderných aplikácií}
+\label{subsec:komplexnost}
+ 
+Moderná webová aplikácia nie je monolitický systém, ale vrstevnatá zmes
+technológií~\parencite{stackoverflow2023survey}. Typický zásobník zahŕňa frontendový
+framework (React, Vue.js alebo Angular) s bundlerom a desiatkami npm závislostí, backendovú
+vrstvu s REST alebo GraphQL API a desiatkami integrácií tretích strán, a infraštruktúrnu
+vrstvu postavenú na kontajneroch, CDN a mikroslužbách.
+ 
+Z bezpečnostného hľadiska je kľúčové, že \textit{každá vrstva zavádza vlastnú útočnú
+plochu}. Na frontende sú to mechanizmy priameho vkladania HTML (\texttt{innerHTML},
+\texttt{v-html}, \texttt{dangerouslySetInnerHTML}) a riziko supply-chain útokov cez
+tranzitívne závislosti. Na backende je to chýbajúce alebo kontextovo nesprávne kódovanie
+výstupov a legacy kód bez sanitizácie. Na infraštruktúrnej úrovni môžu útočné vektory
+vznikať cache poisoningom alebo manipuláciou obsahu na CDN~\parencite{lekies2015code}.
+Kritickým aspektom je, že \textit{zraniteľnosť na ktorejkoľvek vrstve} môže viesť
+k úspešnému XSS útoku --- obrana musí byť konzistentná naprieč celým zásobníkom.
+ 
+% --------------------------------------------------------------------------
+\subsection*{Legacy kód a technický dlh}
+\label{subsec:legacy-kod}
+ 
+Problém komplexnosti sa znásobuje v organizáciách, ktoré prevádzkujú staršie systémy.
+Podľa štúdie WhiteSource~\parencite{whitesource2022legacy} 67\,\% organizácií prevádzkuje
+kód starší ako desať rokov, pričom 85\,\% takýchto legacy systémov nemá pravidelné
+bezpečnostné audity. Priemerný čas na opravu zraniteľnosti v modernom systéme je 38 dní;
+v legacy systémoch presahuje 120 dní.
+ 
+Nasledujúci úryvok ilustruje typický vzor, ktorý stále existuje v produkčných systémoch:
+ 
+\begin{lstlisting}[language=PHP, caption={Príklad legacy PHP kódu bez ošetrenia vstupov --- stále prítomný v produkčných systémoch}, label={lst:legacy-php}]
 <?php
-  // Ziadne osetrenie vstupov!
+  // Ziadne osetrenie vstupov
   $search = $_GET['q'];
   echo "Vysledky pre: " . $search;
 ?>
 \end{lstlisting}
-
-\subsection{Nedostatočné bezpečnostné vedomosti vývojárov}
-
-Stack Overflow prieskum \parencite{stackoverflow2023survey}:
-\begin{itemize}
-  \item Iba 23\,\% vývojárov absolvovalo formálne bezpečnostné školenie
-  \item 67\,\% vývojárov považuje bezpečnosť za „nie moju prácu"
-  \item 41\,\% nevie vysvetliť rozdiel medzi validáciou a sanitizáciou
-\end{itemize}
-
-\textbf{Priemerný vývojár vie:}
-\begin{lstlisting}[language=JavaScript, caption={Komentar v JavaScript kode}, label={lst:koment-r-v-javascript-k-de-54}]
-// "Pouzi innerHTML, je to rychlejsie"
+ 
+Tento vzor --- priame vloženie používateľského vstupu do HTML výstupu bez akéhokoľvek
+kódovania --- je dnes považovaný za triviálnu reflected XSS zraniteľnosť, avšak jeho
+varianty sa naďalej vyskytujú v systémoch, ktoré neboli refaktorované.
+ 
+% --------------------------------------------------------------------------
+\subsection*{Nedostatočné bezpečnostné vedomosti vývojárov}
+\label{subsec:vedomosti-vyvojarov}
+ 
+Pretrvávanie legacy kódu nie je len technický problém --- odráža širší deficit bezpečnostných
+vedomostí medzi vývojármi. Podľa prieskumu Stack Overflow~\parencite{stackoverflow2023survey}
+iba 23\,\% vývojárov absolvovalo formálne bezpečnostné školenie, 67\,\% vývojárov považuje
+bezpečnosť za mimo rozsahu svojich kompetencií a 41\,\% nevie vysvetliť rozdiel medzi
+validáciou a sanitizáciou vstupu.
+ 
+V praxi sa tento deficit prejavuje voľbami ako použitie \texttt{innerHTML} namiesto
+bezpečného \texttt{textContent}:
+ 
+\begin{lstlisting}[language=JavaScript, caption={Bežná chyba --- \texttt{innerHTML} namiesto bezpečného \texttt{textContent}}, label={lst:innerhtml-vs-textcontent}]
+// Nebezpecne: priame vlozenie do DOM
 element.innerHTML = userData; // XSS!
-
-// Namiesto bezpecneho:
+ 
+// Bezpecna alternativa:
 element.textContent = userData;
 \end{lstlisting}
-
-\subsection{Závislosti tretích strán}
-
-Moderné aplikácie závisia od stoviek npm balíkov \parencite{snyk2023vulnerabilities}:
-
-\begin{lstlisting}[language=JavaScript, caption={Komentar v JavaScript kode}, label={lst:koment-r-v-javascript-k-de-56}]
-// Typicky strom zavislosti package.json
-zavislosti: 287 balikov
-├─ priame: 23
-└─ tranzitivne: 264
-
-// Kolko z tychto 287 ste osobne skontrolovali?
-\end{lstlisting}
-
-Štúdia Snyk (2023): 77\,\% známych zraniteľností prichádza z tranzitívnych závislostí \parencite{snyk2023vulnerabilities}.
-
-\subsection{Zložitosť prepínania kontextov}
-
-Vývojár musí neustále prepínať medzi kontextmi \parencite{samuel2011context}:
-
-\begin{lstlisting}[language=HTML, caption={HTML s injektovanym skriptom}, label={lst:html-s-injektovan-m-skriptom-57}]
-<!-- Sablona kde kazdy zastupny symbol ma ine pravidla -->
+ 
+Kern~\parencite{kern2014securing} argumentuje, že riešením nie je lepšie školenie, ale
+\textit{inherentne bezpečné API} --- programátorské rozhrania, ktoré robia bezpečnú
+cestu ľahšou ako nebezpečnú. Tento princíp je jedným z motivačných pilierov nášho
+návrhu v Kapitole~\ref{ch:navrh}.
+ 
+% --------------------------------------------------------------------------
+\subsection*{Závislosti tretích strán}
+\label{subsec:zavislosti}
+ 
+% [DIAGRAM] Tu odporúčam vizualizáciu stromu závislostí --- jeden koreňový
+% uzol (aplikácia) s 23 priamymi vetvami a 264 tranzitívnymi listami,
+% kde niekoľko listov je zvýraznených červenou (známe zraniteľnosti).
+% Vizuálne komunikuje neproporcionálnosť medzi priamymi a tranzitívnymi dep.
+ 
+Aj keď vývojár sám píše bezpečný kód, moderná frontendová aplikácia typicky závisí na
+stovkách externých balíkov. Priemerný projekt má 23 priamych a 264 tranzitívnych
+závislostí~\parencite{snyk2023vulnerabilities}. Štúdia Snyk (2023) ukazuje, že
+77\,\% známych zraniteľností prichádza práve z tranzitívnych závislostí --- teda
+z balíkov, ktoré vývojár priamo neimportoval a pravdepodobne ani nevidel.
+ 
+Tento vektor je obzvlášť zákerný, pretože útočník nemusí kompromitovať cieľovú
+aplikáciu priamo --- stačí kompromitovať jednu zo stoviek tranzitívnych závislostí.
+Incidenty ako \texttt{event-stream} (2018) a \texttt{ua-parser-js} (2021) demonštrujú
+reálnosť tohto rizika.
+ 
+% --------------------------------------------------------------------------
+\subsection*{Zložitosť prepínania kontextov}
+\label{subsec:prepiname-kontextov}
+ 
+% [DIAGRAM] Tu odporúčam tabuľku alebo štrukturálny diagram zobrazujúci
+% štyri kontexty (HTML, URL, JavaScript, CSS) vedľa seba s príslušnými
+% pravidlami kódovania --- vizuálne zdôrazňujúci, že vývojár musí
+% v jednej šablóne aplikovať štyri rôzne sady pravidiel.
+ 
+Aj vývojár s dostatočnými bezpečnostnými vedomosťami čelí inherentnej kognitívnej
+záťaži pri ošetrovaní výstupov. V rámci jedinej HTML šablóny môžu existovať štyri
+rôzne kontexty vykonávania, z ktorých každý vyžaduje odlišnú stratégiu
+kódovania~\parencite{samuel2011context}:
+ 
+\begin{lstlisting}[language=HTML, caption={Šablóna so štyrmi kontextmi vykonávania --- každý vyžaduje odlišné kódovanie}, label={lst:kontexty}]
 <div>
-  <!-- HTML kontext: znefunkcnit < > & " ' -->
-  {znefunkcniHTML(pouzivatelVstup)}
+  <!-- HTML kontext: &lt; &gt; &amp; &quot; &#x27; -->
+  {escapeHTML(userInput)}
   
-  <a href="/search?q={kodujURL(pouzivatelVstup)}">
-    <!-- URL kontext: url kodovanie -->
+  <a href="/search?q={encodeURL(userInput)}">
+    <!-- URL kontext: percent-encoding -->
   </a>
   
   <script>
-    // JavaScript kontext: JSON.stringify + znefunkcniJS
-    var data = {znefunkcniJS(JSON.stringify(pouzivatelVstup))};
+    // JS kontext: JSON.stringify + escapeJS
+    var data = {escapeJS(JSON.stringify(userInput))};
   </script>
   
   <style>
-    /* CSS kontext: znefunkcniCSS */
-    .user::after { content: "{znefunkcniCSS(pouzivatelVstup)}"; }
+    /* CSS kontext: escapeCSS */
+    .user::after { content: "{escapeCSS(userInput)}"; }
   </style>
 </div>
 \end{lstlisting}
-
-Každý kontext vyžaduje iné ošetrenie. Pomýlenie kontextov je ľahké a častý zdroj chýb.
-
-\subsection{Kompromisy medzi výkonom a bezpečnosťou}
-
-Dôkladná dezinfekcia môže mať vplyv na výkon:
-
-\begin{lstlisting}[language=JavaScript, caption={Funkcia na dezinfekciu vstupu}, label={lst:funkcia-na-dezinfekciu-vstupu-58}]
-// Jednoducha, ale pomala dezinfekcia
-function dezinfikuj(html) {
+ 
+Pomýlenie kontextov --- napríklad použitie HTML kódovania v URL atribúte alebo vynechanie
+kódovania v JavaScript kontexte --- je častým zdrojom XSS zraniteľností. OWASP explicitne
+identifikuje nesprávne kontextové kódovanie ako jednu z hlavných príčin
+XSS~\parencite{owasp2023cheatsheet}. Automatizácia kontextového kódovania je preto jednou
+z kľúčových motivácií pre frameworkové riešenia analyzované v Kapitole~\ref{ch:elm-analyza}.
+ 
+% --------------------------------------------------------------------------
+\subsection*{Kompromisy medzi výkonom a bezpečnosťou}
+\label{subsec:vykon-vs-bezpecnost}
+ 
+Dôkladná sanitizácia nie je bezplatná z hľadiska výkonu. DOM-based sanitizácia (parsovanie
+reťazca cez DOM a extrakcia textového obsahu) vyžaduje vytvorenie a traverziu DOM stromu
+pre každý sanitizovaný vstup. Pri spracovaní stoviek položiek (napríklad komentárov alebo
+chatových správ) môže byť latencia signifikantná:
+ 
+\begin{lstlisting}[language=JavaScript, caption={DOM-based sanitizácia --- bezpečná, ale s výkonnostnou réžiou}, label={lst:dom-sanitize}]
+function sanitize(html) {
   const div = document.createElement('div');
   div.innerHTML = html;
-  // Analyzovanie cez DOM je pomale
   return div.textContent;
 }
-
-// 1000 poloziek = 1000 DOM operacii = znacne oneskorenie
+// 1000 poloziek = 1000 DOM operacii
 \end{lstlisting}
-
-Vývojár často volí rýchlosť nad bezpečnosťou, najmä keď je termín blízko.
-
-\subsection{Evolúcia útočných vektorov}
-
-Útočníci neustále nachádzajú nové vektory \parencite{lekies2015code}. Príklady z posledných rokov:
-
-\textbf{2020: Exfiltrácia cez CSS:}
-\begin{lstlisting}[language=HTML, caption={Priklad sablony}, label={lst:pr-klad-abl-ny-59}]
-/* Unik dat cez CSS */
+ 
+V praxi tento kompromis často vedie k tomu, že vývojári pod časovým tlakom vynechajú
+sanitizáciu pre údajne „dôveryhodné" vstupy --- rozhodnutie, ktoré sa môže ukázať ako
+chybné pri zmene zdroja dát.
+ 
+% --------------------------------------------------------------------------
+\subsection*{Evolúcia útočných vektorov}
+\label{subsec:evolucia-vektorov}
+ 
+Obranné mechanizmy čelia pohyblivému cieľu. Útočníci kontinuálne objavujú nové vektory,
+ktoré obchádzajú existujúce obrany~\parencite{lekies2015code}. Medzi príklady z
+posledných rokov patria:
+ 
+\textbf{Exfiltrácia dát cez CSS (2020):} CSS selektory umožňujú extrahovať hodnoty
+vstupných polí bez JavaScriptu --- každý znak generuje HTTP požiadavku na útočníkov server:
+ 
+\begin{lstlisting}[language=CSS , caption={Exfiltrácia dát cez CSS atribútové selektory}, label={lst:css-exfiltration}]
 input[value^="a"] {
   background: url('https://attacker.com/leak?c=a');
 }
-\end{lstlisting}
-
-\textbf{2021: XSS cez znečistenie prototypu:}
-\begin{lstlisting}[language=HTML, caption={XSS cez event handlery}, label={lst:xss-cez-event-handlery-60}]
+\end{lstlisting}5
+ 
+\textbf{Znečistenie prototypu (2021):} Manipulácia s \texttt{Object.prototype}
+umožňuje injektovať HTML do šablón, ktoré pristupujú k neexistujúcim vlastnostiam
+objektov:
+ 
+\begin{lstlisting}[language=JavaScript, caption={XSS cez znečistenie prototypu}, label={lst:prototype-pollution}]
 Object.prototype.html = '<img src=x onerror=alert(1)>';
-// Potom niekde inde:
-template.innerHTML = data.html; // Znecistenie prototypu
+template.innerHTML = data.html; // Zdedene z prototypu
 \end{lstlisting}
-
-\textbf{2022: DOM XSS cez obídenie dôveryhodných typov:}
-\begin{lstlisting}[language=HTML, caption={Priklad sablony}, label={lst:pr-klad-abl-ny-61}]
-// Obidenie Doveryhodnych typov
+ 
+\textbf{Obídenie Trusted Types (2022):} Aj moderné obranné mechanizmy ako Trusted Types
+API môžu byť neutralizované nesprávnou konfiguráciou:
+ 
+\begin{lstlisting}[language=JavaScript, caption={Nesprávna konfigurácia Trusted Types --- nulová sanitizácia}, label={lst:trusted-types-bypass}]
 trustedTypes.createPolicy('default', {
-  createHTML: (s) => s // Ups, ziadna dezinfekcia
+  createHTML: (s) => s // Ziadna sanitizacia
 });
 \end{lstlisting}
-
-\subsection{Výzvy testovania}
-
-Automatizované testovanie XSS má obmedzenia:
-
-\begin{lstlisting}[language=JavaScript, caption={Funkcia na dezinfekciu vstupu}, label={lst:funkcia-na-dezinfekciu-vstupu-62}]
-// Staticke analyzatory maju falosne pozitiva/negativa
-const pouzivatelVstup = ziskajPouzivatelVstup();
-const bezpecne = dezinfikuj(pouzivatelVstup);
-element.innerHTML = bezpecne; // Je to bezpecne? Zavisi od dezinfikuj()
-
-// Nastroje SAST nevedia, ci dezinfikuj() je efektivna
-\end{lstlisting}
-
-Dynamické testovanie (DAST) tiež zlyháva:
-\begin{itemize}
-  \item Testovanie čiernej skrinky nemá pokrytie kódu
-  \item Stránky vyžadujúce poverenia sú často netestované
-  \item Koncové body AJAX/WebSocket sú ťažko testovateľné
-\end{itemize}
-
-\subsection{Organizačné výzvy}
-
-Bezpečnosť často nie je v popredí priorít. Prieskum Cybersecurity Insiders (2023) \parencite{cybersecurity2023priorities}:
-\begin{itemize}
-  \item 61\,\% organizácií nemá vyčlenený bezpečnostný tím
-  \item 48\,\% robí bezpečnostné preskúmanie iba pred uvedením do prevádzky
-  \item 73\,\% nemá automatizované bezpečnostné brány v CI/CD
-  \item 54\,\% nemá bezpečnostné požiadavky v definícii hotového
-\end{itemize}
-
+ 
+Táto neustála evolúcia útočných techník podčiarkuje, že žiadna jednotlivá obranná
+vrstva nie je dostatočná --- princíp, ku ktorému sa vraciame pri návrhu viacvrstvovej
+obrany v Kapitole~\ref{ch:implementacia}.
+ 
+% --------------------------------------------------------------------------
+\subsection*{Výzvy testovania}
+\label{subsec:vyzvy-testovania}
+ 
+Automatizované nástroje na detekciu XSS majú inherentné obmedzenia v oboch hlavných
+kategóriách. Nástroje statickej analýzy (SAST) nedokážu určiť, či daná sanitizačná
+funkcia je efektívna pre konkrétny kontext --- výsledkom sú falošné pozitíva aj
+falošné negatíva. Nástroje dynamickej analýzy (DAST) majú obmedzené pokrytie: stránky
+vyžadujúce autentifikáciu sú často netestované a asynchrónne koncové body (AJAX,
+WebSocket) sú ťažko dosiahnuteľné.
+ 
+Kombinácia oboch prístupov zvyšuje pokrytie, ale ani ich spojenie nezaručuje úplnú
+detekciu --- najmä pre DOM-based XSS, ktorý závisí od runtime stavu
+prehliadača~\parencite{melicher2018riding}.
+ 
+% --------------------------------------------------------------------------
+\subsection*{Organizačné výzvy}
+\label{subsec:organizacne-vyzvy}
+ 
+Technické riešenia sú v konečnom dôsledku limitované organizačným kontextom, v ktorom
+sa nasadzujú. Prieskum Cybersecurity Insiders~\parencite{cybersecurity2023priorities}
+odhaľuje štrukturálne nedostatky: 61\,\% organizácií nemá vyčlenený bezpečnostný tím,
+48\,\% vykonáva bezpečnostné preskúmanie iba pred uvedením do produkcie, 73\,\% nemá
+automatizované bezpečnostné brány v CI/CD pipeline a 54\,\% nezahŕňa bezpečnostné
+požiadavky do definície hotového (Definition of Done).
+ 
+Tieto čísla naznačujú, že bezpečnosť je v mnohých organizáciách stále reaktívna ---
+riešená až po incidente --- namiesto toho, aby bola integrálnou súčasťou vývojového
+procesu. Pre XSS to znamená, že aj keď existujú efektívne obranné mechanizmy,
+organizačné procesy často bránia ich konzistentnému nasadeniu.
+ 
+% --------------------------------------------------------------------------
+\subsection*{Záver}
+\label{subsec:preco-xss-zaver}
+ 
+Analýza v tejto sekcii ukazuje, že pretrvávanie XSS nie je zlyhanie jednej obrany,
+ale \textit{systémový problém} vznikajúci z interakcie viacerých faktorov: technologická
+komplexnosť vytvára útočnú plochu, ľudské faktory (vedomosti, kognitívna záťaž)
+bránia jej konzistentnému pokrytiu a organizačné tlaky (čas, priority) znižujú kvalitu
+implementácie obrán. Tento systémový pohľad motivuje prístup, ktorý nekladie bremeno
+na disciplínu vývojára, ale presúva ho na typový systém a kompilátor --- čo je presne
+stratégia, ktorú sledujeme pri návrhu riešenia pre jazyk Elm.
 \section{Záver}
 
 Cross-Site Scripting predstavuje viacrozmerný problém, ktorý vyžaduje komplexný prístup k riešeniu. Napriek tomu, že základné princípy XSS sú známe už viac ako 20 rokov, zostáva jednou z najrozšírenejších zraniteľností webových aplikácií \parencite{owasp2021top10}.

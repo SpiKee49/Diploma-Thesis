@@ -1,25 +1,548 @@
 \setcounter{figure}{0}
 \setcounter{listing}{0}
 
-\chapter{Obsah digitálneho média \label{content-digital} }
+\chapter{Technická dokumentácia}
+\label{technicaldocs}
 
 \begin{refsegment}
 
-Priložené digitálne médium obsahuje zdrojový kód proof-of-concept implementácie popísanej v Kapitole~6. Štruktúra adresárov:
+Táto príloha obsahuje kompletnú technickú dokumentáciu proof-of-concept knižnice \textit{Elm XSS Protection — Port Middleware}. Dokumentácia pokrýva spustenie demo aplikácie, architektúru systému, detaily jednotlivých modulov a príručku k demo UI.
+
+% ============================================================
+\section{Spustenie demo aplikácie}
+% ============================================================
+
+Repozitár obsahuje už skompilovaný súbor \texttt{elm.js}. Na spustenie demo aplikácie stačí otvoriť \texttt{index.html} priamo v prehliadači — nevyžaduje sa žiadna inštalácia ani server:
 
 \begin{verbatim}
-elm-playground/
-├── src/
-│   ├── Main.elm          -- Trojzálošková demo aplikácia
-│   ├── Tests.elm         -- Runtime testovacia sada (85+ payloadov)
-│   └── Port/
-│       ├── Middleware.elm -- Port modul, bezpečnostné politiky, verejné API
-│       └── HtmlParser.elm -- Tokenizer-based sanitizér, allowlisty, URL validácia
-├── index.html            -- JavaScript handler + DOMPurify integrácia
-└── elm.json              -- Konfigurácia projektu
+# macOS
+open index.html
+
+# Linux
+xdg-open index.html
+
+# Windows
+start index.html
 \end{verbatim}
 
-% Bibliography
-\printbibliography[heading=referencessec,segment=\therefsegment,resetnumbers=true]
+DOMPurify sa načítava z CDN, takže jedinou požiadavkou je internetové pripojenie. Súbor \texttt{elm.js} je skompilovaný v DEV móde (s Elm debuggerom), čo je pre demo účely plne postačujúce.
+
+\subsection*{Rekompilácia po zmenách zdrojového kódu}
+
+Ak je potrebné modifikovať zdrojové \texttt{.elm} súbory, vyžaduje sa Elm kompilátor verzie 0.19.1:
+
+\begin{verbatim}
+npm install -g elm          # inštalácia kompilátora
+elm --version               # overenie: 0.19.1
+elm make src/Main.elm --output=elm.js   # kompilácia
+open index.html             # spustenie
+\end{verbatim}
+
+Elm závislosti (\texttt{elm/core}, \texttt{elm/html}, \texttt{elm/json}, \texttt{elm/regex}) sa stiahnu automaticky pri prvom \texttt{elm make} podľa \texttt{elm.json}.
+
+% ============================================================
+\section{Prehľad projektu}
+% ============================================================
+
+\subsection*{Problém, ktorý projekt rieši}
+
+Elm ako jazyk garantuje absenciu runtime exceptions. Keď však Elm komunikuje s JavaScriptom cez porty, táto garancia končí. Ak Elm pošle nesanitizovaný reťazec a JavaScript ho vloží do DOM cez \texttt{innerHTML}, vznikne XSS zraniteľnosť. Knižnica pridáva medzi Elm a JavaScript sanitizačnú vrstvu — každá hodnota je vyčistená podľa priradenej bezpečnostnej politiky ešte pred odoslaním cez port.
+
+\subsection*{Prečo tokenizer a nie regex?}
+
+Regex pracuje na úrovni znakov — vidí sekvenciu bytov, ale nerozumie štruktúre HTML. Útočník môže použiť obfuscation triky, ktoré regex nevidí, ale prehliadač áno:
+
+\begin{center}
+\begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Útok} & \textbf{Čo regex vidí} & \textbf{Čo prehliadač vidí} \\
+    \hline
+    \texttt{java\textbackslash tscript:alert(1)} & dve oddelené slová & \texttt{javascript:alert(1)} \\
+    \texttt{<scr\textbackslash nipt>} & rozbitý tag name & \texttt{<script>} \\
+    \texttt{java\textbackslash 0script:} & null byte = koniec & \texttt{javascript:} \\
+    \texttt{onclick =alert(1)} & medzera pred \texttt{=} & platný event handler \\
+    \hline
+\end{tabular}
+\end{center}
+
+Tokenizer pracuje rovnako ako prehliadač — rozloží vstup na štruktúrované tokeny a rozhoduje sa na základe typu tokenu, nie textovej zhody.
+
+% ============================================================
+\section{Štruktúra súborov}
+% ============================================================
+
+\begin{verbatim}
+elm-xss-protection/
+|
+|-- index.html           HTML stránka: načítava DOMPurify z CDN,
+|                        inicializuje Elm, definuje JS port handlery
+|
+|-- elm.js               Skompilovaný Elm kód (DEV mód, ~5000+ riadkov)
+|                        Generovaný: elm make src/Main.elm --output=elm.js
+|
+|-- elm.json             Elm konfigurácia a závislosti
+|
+|-- src/
+    |-- Main.elm         Hlavná Elm aplikácia (Browser.element)
+    |                    TEA pattern: Model - Update - View
+    |                    Tri taby: Interactive Demo, Test Suite, Comparison
+    |
+    |-- Tests.elm        Runtime test suite: 42 TestCase assertov
+    |                    + 85 ComparisonPayload pre porovnanie s DOMPurify
+    |
+    |-- Port/
+        |-- Middleware.elm   Port modul: SecurityPolicy typ, sanitize(),
+        |                    sendString(), port deklarácie
+        |                    + regex baseline sanitizér pre porovnanie
+        |
+        |-- HtmlParser.elm   Tokenizer: recursive-descent HTML parser,
+                             allowlisty, isSafeUrl(), sanitize(),
+                             stripToText()
+\end{verbatim}
+
+% ============================================================
+\section{Architektúra a tok dát}
+% ============================================================
+
+Nasledujúci diagram zachytáva kompletný tok dát od vstupu používateľa po vloženie do DOM na JavaScript strane:
+
+\begin{verbatim}
+  Používateľ napíše: <b>hello</b><script>alert(1)</script>
+         |
+         v
+  Main.elm: update handler vyberie politiku (napr. AllowSafeHtml)
+         |
+         v
+  Port.Middleware.sendString AllowSafeHtml inputString
+    |
+    +-- sanitize AllowSafeHtml inputString
+    |    |
+    |    +-- HtmlParser.sanitize inputString
+    |         |
+    |         +-- removeNullBytes
+    |         +-- tokenize  ->  [TOpen "b" [], TText "hello", TClose "b",
+    |         |                  TOpen "script" [], TText "alert(1)", TClose "script"]
+    |         +-- filterTokens  ->  [TOpen "b" [], TText "hello", TClose "b"]
+    |         |                     (script a jeho obsah sa dropol)
+    |         +-- renderTokens  ->  "<b>hello</b>"
+    |
+    +-- sendToJS { policy = "safe-html", data = "<b>hello</b>" }
+         |
+---------+--------------------------------------------
+         |   PORT BOUNDARY
+---------+--------------------------------------------
+         |
+         v
+  JavaScript: app.ports.sendToJS.subscribe(function(message) { ... })
+    |
+    +-- message.policy === "safe-html"
+    +-- DOMPurify.sanitize(message.data)  ->  "<b>hello</b>"  (2. pass)
+    +-- element.innerHTML = safeHtml
+\end{verbatim}
+
+\subsection*{Štyri bezpečnostné politiky}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{|l|X|l|X|}
+    \hline
+    \textbf{Politika} & \textbf{Elm robí} & \textbf{JS vkladá cez} & \textbf{Kedy použiť} \\
+    \hline
+    \texttt{AllowTextOnly} & Stripne VŠETKY tagy, HTML-escapuje text & \texttt{.textContent} & Komentáre, mená, search query \\
+    \texttt{AllowSafeHtml} & Ponechá bezpečné tagy, stripne nebezpečné & \texttt{.innerHTML} + DOMPurify & Rich text, blog post \\
+    \texttt{AllowUrl} & Validuje URL schému, vráti \texttt{""} ak nebezpečná & \texttt{.href} & Linky, src atribúty \\
+    \texttt{Passthrough} & Žiadna sanitizácia & \texttt{console.log} & Interné metriky — NIKDY user input \\
+    \hline
+\end{tabularx}
+\end{center}
+
+% ============================================================
+\section{Port.HtmlParser.elm — tokenizer}
+% ============================================================
+
+Tento modul je jadro celej knižnice. Obsahuje recursive-descent tokenizer, allowlisty a URL validáciu. Modul exponuje tri verejné funkcie:
+
+\begin{verbatim}
+module Port.HtmlParser exposing (sanitize, stripToText, isSafeUrl)
+\end{verbatim}
+
+\begin{description}
+    \item[\texttt{sanitize : String -> String}] Tokenizuj HTML, vyfiltruj podľa allowlistu, rekonštruuj. Pre politiku \texttt{AllowSafeHtml}.
+    \item[\texttt{stripToText : String -> String}] Tokenizuj, extrahuj iba text, HTML-encode. Pre politiku \texttt{AllowTextOnly}.
+    \item[\texttt{isSafeUrl : String -> Bool}] Normalizuj URL a skontroluj schému. Pre politiku \texttt{AllowUrl}.
+\end{description}
+
+\subsection*{Token typy}
+
+Tokenizer produkuje štyri typy tokenov:
+
+\begin{verbatim}
+type Token
+    = TText String              -- plain text medzi tagmi: "hello world"
+    | TOpen String (List Attr)  -- otváracI tag: <div class="x">
+    | TClose String             -- zatváracI tag: </div>
+    | TRaw                      -- komentáre, doctype -- vždy sa zahadzujú
+
+type alias Attr =
+    { name  : String            -- meno atribútu, vždy lowercase
+    , value : String            -- hodnota atribútu
+    }
+\end{verbatim}
+
+\subsection*{Allowlisty}
+
+Modul definuje štyri \texttt{Set String} allowlisty:
+
+\textbf{\texttt{safeElements}} — elementy ponechávané v \texttt{AllowSafeHtml} režime: \texttt{a}, \texttt{abbr}, \texttt{b}, \texttt{bdi}, \texttt{blockquote}, \texttt{br}, \texttt{code}, \texttt{div}, \texttt{em}, \texttt{h1}–\texttt{h6}, \texttt{hr}, \texttt{i}, \texttt{img}, \texttt{li}, \texttt{ol}, \texttt{p}, \texttt{pre}, \texttt{span}, \texttt{strong}, \texttt{table}, \texttt{td}, \texttt{th}, \texttt{tr}, \texttt{ul} a ďalšie. Zámerne chýbajú: \texttt{script}, \texttt{style}, \texttt{svg}, \texttt{math}, \texttt{iframe}, \texttt{object}, \texttt{embed}, \texttt{form}, \texttt{input}, \texttt{link}, \texttt{meta}.
+
+\textbf{\texttt{safeGlobalAttrs}} — atribúty povolené na ľubovoľnom safe elemente: \texttt{class}, \texttt{id}, \texttt{lang}, \texttt{title}, \texttt{role}, \texttt{aria-label}, \texttt{alt}, \texttt{width}, \texttt{height}, \texttt{colspan}, \texttt{rowspan} a ďalšie. Zámerne chýbajú: všetky \texttt{on*} event handlery, \texttt{style}, \texttt{data-*}.
+
+\textbf{\texttt{urlAttrs}} — atribúty, ktorých hodnota je URL (\texttt{href}, \texttt{src}). Prechádzajú cez \texttt{isSafeUrl()} validáciu. Ak URL neprejde, dropne sa iba atribút, nie celý tag.
+
+\textbf{\texttt{rawTextElements}} — elementy, pri ktorých sa dropne celý subtree vrátane textu: \texttt{script}, \texttt{style}, \texttt{noscript}, \texttt{template}, \texttt{iframe}, \texttt{object}, \texttt{embed}, \texttt{svg}, \texttt{math}.
+
+\subsection*{Sanitizačný pipeline}
+
+\begin{verbatim}
+Input string
+    |
+    v
+removeNullBytes()     -- stripne U+0000 z celého vstupu
+    |
+    v
+tokenize()            -- rozloží na List Token
+    |
+    v
+filterTokens()        -- vyfiltruje podľa allowlistov
+    |
+    v
+renderTokens()        -- zlepí tokeny späť do HTML reťazca
+    |
+    v
+Output string
+\end{verbatim}
+
+\subsection*{Parsovanie tagov — \texttt{parseTagToken}}
+
+Po nájdení znaku \texttt{<} sa tokenizer rozhoduje podľa nasledujúceho znaku:
+
+\begin{center}
+\begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Čo nasleduje} & \textbf{Čo sa stane} & \textbf{Výsledný token} \\
+    \hline
+    \texttt{<!--} & Hľadá \texttt{-->} & \texttt{TRaw} (komentár) \\
+    \texttt{<!} (iné) & Skip do \texttt{>} & \texttt{TRaw} (doctype) \\
+    \texttt{</tagname} & Parsuje meno close tagu & \texttt{TClose "tagname"} \\
+    \texttt{<tagname} & Parsuje meno + atribúty & \texttt{TOpen "tagname" [attrs]} \\
+    \texttt{<3} (nie písmeno) & Emituje \texttt{<} ako text & \texttt{TText "<"} \\
+    \hline
+\end{tabular}
+\end{center}
+
+Tag name sa vždy prevedie na lowercase (\texttt{String.toLower}).
+
+\subsection*{Filtrovanie tokenov — \texttt{filterHelp}}
+
+Funkcia pracuje v dvoch režimoch:
+
+\textbf{Normálny režim} (\texttt{skipDepth = 0}):
+
+\begin{center}
+\begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Token} & \textbf{Podmienka} & \textbf{Akcia} \\
+    \hline
+    \texttt{TRaw} & — & DROP \\
+    \texttt{TText s} & — & KEEP \\
+    \texttt{TClose name} & \texttt{name} $\in$ \texttt{safeElements} & KEEP \\
+    \texttt{TClose name} & \texttt{name} $\notin$ \texttt{safeElements} & DROP \\
+    \texttt{TOpen name} & \texttt{name} $\in$ \texttt{rawTextElements} & vstup do skip-mode, DROP subtree \\
+    \texttt{TOpen name attrs} & \texttt{name} $\in$ \texttt{safeElements} & KEEP tag, FILTER atribúty \\
+    \texttt{TOpen name} & \texttt{name} $\notin$ oboch & DROP tag, text detí KEEP \\
+    \hline
+\end{tabular}
+\end{center}
+
+\textbf{Skip-mode} (\texttt{skipDepth > 0}) — sme vo vnútri \texttt{<script>}, \texttt{<svg>} atď.: \texttt{TOpen} rovnakého elementu zvyšuje \texttt{skipDepth}, \texttt{TClose} ho znižuje. Keď klesne na 0, návrat do normálneho režimu. Všetko ostatné je DROP.
+
+\subsection*{Filtrovanie atribútov — \texttt{filterAttr}}
+
+\begin{verbatim}
+filterAttr attr =
+    if Set.member attr.name urlAttrs then      -- href, src
+        if isSafeUrl attr.value then Just attr  -- URL je safe -> KEEP
+        else Nothing                            -- URL je nebezpečné -> DROP atribút
+    else if Set.member attr.name safeGlobalAttrs then
+        Just attr                               -- class, id, title... -> KEEP
+    else
+        Nothing                                 -- on*, style, neznáme -> DROP
+\end{verbatim}
+
+Dôležité: keď \texttt{href="javascript:alert(1)"} neprejde validáciou, dropne sa iba atribút \texttt{href}, nie celý \texttt{<a>} tag. Výsledok je \texttt{<a>click</a>} — bezpečný element bez nebezpečného odkazu.
+
+\subsection*{URL validácia — \texttt{isSafeUrl}}
+
+Pred kontrolou schémy sa URL normalizuje rovnako ako WHATWG URL spec — odsekne sa whitespace, null byty, tabulátory, newlines a carriage returns. Následne sa testuje prefix po lowercase konverzii:
+
+\begin{center}
+\begin{tabular}{|l|c|l|}
+    \hline
+    \textbf{Input} & \textbf{Výsledok} & \textbf{Prečo} \\
+    \hline
+    \texttt{https://example.com} & SAFE & bežné HTTPS \\
+    \texttt{/images/photo.jpg} & SAFE & relatívna cesta \\
+    \texttt{mailto:user@example.com} & SAFE & mailto schéma \\
+    \texttt{javascript:alert(1)} & BLOCKED & javascript: schéma \\
+    \texttt{JAVASCRIPT:alert(1)} & BLOCKED & case normalizácia \\
+    \texttt{java\textbackslash tscript:alert(1)} & BLOCKED & tab sa stripne \\
+    \texttt{java\textbackslash nscript:alert(1)} & BLOCKED & newline sa stripne \\
+    \texttt{java\textbackslash 0script:} & BLOCKED & null byte sa stripne \\
+    \texttt{\&\#106;avascript:} & BLOCKED & entity start \texttt{\&\#} \\
+    \texttt{~~~javascript:alert(1)} & BLOCKED & trim leading whitespace \\
+    \hline
+\end{tabular}
+\end{center}
+
+% ============================================================
+\section{Port.Middleware.elm --- politiky a porty}
+% ============================================================
+
+Tento modul je jediný \texttt{port module} v aplikácii — Elm vyžaduje, aby port deklarácie boli izolované v jedinom module.
+
+\subsection*{SecurityPolicy typ}
+
+\begin{verbatim}
+type SecurityPolicy
+    = AllowTextOnly   -- stripne všetky tagy, HTML-escape text
+    | AllowSafeHtml   -- ponechá safe elementy, stripne nebezpečné
+    | AllowUrl        -- validuje URL schému, vráti "" ak blocked
+    | Passthrough     -- žiadna sanitizácia (iba pre trusted dáta)
+\end{verbatim}
+
+\subsection*{Port deklarácie}
+
+\begin{verbatim}
+-- Hlavný outgoing port: Elm -> JS
+port sendToJS : { policy : String, data : Value } -> Cmd msg
+
+-- Comparison porty (pre demo UI):
+port requestComparison : List { id : String, input : String } -> Cmd msg
+port receiveComparison :
+    (List { id : String, textOnly : String, safeHtml : String } -> msg)
+    -> Sub msg
+\end{verbatim}
+
+Port \texttt{sendToJS} prenáša JSON objekt s poľami \texttt{policy} (reťazec: \texttt{"text-only"}, \texttt{"safe-html"}, \texttt{"url"}, \texttt{"passthrough"}) a \texttt{data} (JSON Value).
+
+\subsection*{Hlavné funkcie}
+
+\textbf{\texttt{sendString : SecurityPolicy -> String -> Cmd msg}} — hlavná funkcia pre odosielanie. Najprv zavolá \texttt{sanitize}, potom odošle cez port.
+
+\textbf{\texttt{sanitize : SecurityPolicy -> String -> String}} — core sanitizácia, exponovaná aj pre test suite:
+
+\begin{verbatim}
+sanitize policy rawString =
+    case policy of
+        AllowTextOnly -> HtmlParser.stripToText rawString
+        AllowSafeHtml -> HtmlParser.sanitize rawString
+        AllowUrl      -> if HtmlParser.isSafeUrl rawString then rawString else ""
+        Passthrough   -> rawString
+\end{verbatim}
+
+\subsection*{Regex baseline --- \texttt{sanitizeRegex}}
+
+Modul obsahuje aj regex-based sanitizér, ktorý slúži \textbf{výhradne na porovnanie} v Comparison tabe. Nie je určený na produkčné použitie. Používa tieto vzory: \texttt{<[{\textasciicircum}>]*>} (akýkoľvek tag), \texttt{<script[\textbackslash s\textbackslash S]*?</script>} (script bloky), vzory pre nebezpečné tagy, SVG bloky, event handlery (\texttt{\textbackslash bon\textbackslash w+\textbackslash s*=}) a \texttt{javascript:} v URL atribútoch.
+
+% ============================================================
+\section{index.html --- JavaScript strana}
+% ============================================================
+
+\subsection*{Port handler --- \texttt{sendToJS}}
+
+JavaScript subscribuje na port \texttt{sendToJS} a podľa hodnoty \texttt{policy} rozhodne, ako vloží dáta do DOM:
+
+\begin{verbatim}
+app.ports.sendToJS.subscribe(function (message) {
+    switch (message.policy) {
+        case "text-only":
+            // textContent NIKDY neinterpretuje HTML
+            outputText.textContent = message.data;
+            break;
+
+        case "safe-html":
+            // Elm tokenizer = 1. pass; DOMPurify = 2. pass
+            var safeHtml = DOMPurify.sanitize(message.data,
+                           { USE_PROFILES: { html: true } });
+            outputHtml.innerHTML = safeHtml;
+            break;
+
+        case "url":
+            if (message.data === "") {
+                outputLink.removeAttribute('href');
+                outputLink.textContent = "(blocked - dangerous URL scheme)";
+            } else {
+                outputLink.href = message.data;
+            }
+            break;
+
+        case "passthrough":
+            console.log("[Passthrough]", message.data);
+            break;
+    }
+});
+\end{verbatim}
+
+\subsection*{Comparison port handler}
+
+Port \texttt{requestComparison} prijme 85 payloadov z Elmu, spustí ich cez DOMPurify s dvomi konfiguráciami a vráti výsledky cez \texttt{receiveComparison}:
+
+\begin{verbatim}
+app.ports.requestComparison.subscribe(function (payloads) {
+    var results = payloads.map(function (p) {
+        return {
+            id: p.id,
+            textOnly: DOMPurify.sanitize(p.input, { ALLOWED_TAGS: [] }),
+            safeHtml: DOMPurify.sanitize(p.input)
+        };
+    });
+    app.ports.receiveComparison.send(results);
+});
+\end{verbatim}
+
+\subsection*{Output panel}
+
+HTML definuje štyri sloty, každý mapuje na jednu politiku:
+
+\begin{center}
+\begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Slot} & \textbf{Politika} & \textbf{Čo zobrazuje} \\
+    \hline
+    \texttt{\#output-text} & AllowTextOnly & Posledná \texttt{textContent} hodnota \\
+    \texttt{\#output-html} & AllowSafeHtml & Posledná \texttt{innerHTML} hodnota (po DOMPurify) \\
+    \texttt{\#output-link} & AllowUrl & Posledný \texttt{href} alebo \textit{(blocked)} \\
+    \texttt{\#log-entries} & Passthrough & Zoznam logov (most-recent first) \\
+    \hline
+\end{tabular}
+\end{center}
+
+% ============================================================
+\section{Main.elm --- demo aplikácia}
+% ============================================================
+
+\subsection*{TEA pattern (Model---Update---View)}
+
+\begin{verbatim}
+type alias Model =
+    { plainText         : String        -- vstup pre AllowTextOnly
+    , richText          : String        -- vstup pre AllowSafeHtml
+    , url               : String        -- vstup pre AllowUrl
+    , passthroughText   : String        -- vstup pre Passthrough
+    , activeTab         : Tab           -- DemoTab | TestsTab | ComparisonTab
+    , comparisonResults : List ComparisonResult
+    , comparisonPending : Bool
+    }
+\end{verbatim}
+
+\texttt{Send*} správy zavolajú príslušnú sanitizačnú funkciu a odošlú dáta cez port:
+
+\begin{verbatim}
+SendPlainText   -> Port.sendString Port.AllowTextOnly   model.plainText
+SendRichText    -> Port.sendString Port.AllowSafeHtml   model.richText
+SendUrl         -> Port.sendString Port.AllowUrl        model.url
+SendPassThrough -> Port.send Port.Passthrough
+                       (Encode.string model.passthroughText)
+\end{verbatim}
+
+\subsection*{Tri záložky}
+
+\textbf{DemoTab} — štyri interaktívne karty, jedna pre každú politiku. Každá má textový vstup a tlačidlo Send.
+
+\textbf{TestsTab} — zobrazuje výsledky runtime testov z \texttt{Tests.runAllTests}. Testy sú zoskupené podľa kategórie. Každý test ukazuje vstup, výstup a PASS/FAIL status.
+
+\textbf{ComparisonTab} — side-by-side tabuľka porovnávajúca tri sanitizéry (Regex, HTML Parser, DOMPurify) na 85 payloadoch. Obsahuje confusion matrix a metriky Precision, Recall a F1 Score s DOMPurify ako ground truth.
+
+% ============================================================
+\section{Tests.elm --- testovacia sada}
+% ============================================================
+
+\subsection*{Štruktúra TestCase}
+
+\begin{verbatim}
+type alias TestCase =
+    { description : String        -- "Strips basic <script> tag"
+    , policy      : SecurityPolicy
+    , category    : String        -- "AllowTextOnly" / "AllowSafeHtml" / "AllowUrl"
+    , input       : String        -- raw XSS payload
+    , shouldBlock : List String   -- NESMIE byť vo výstupe (case-insensitive)
+    , shouldPass  : List String   -- MUSÍ byť vo výstupe (case-sensitive)
+    }
+\end{verbatim}
+
+\subsection*{Prehľad 42 TestCase assertov}
+
+\begin{description}
+    \item[AllowTextOnly (10 testov)] Basic script strip, \texttt{img onerror} strip, safe tag strip (aj \texttt{<b>} sa stripne), HTML entity escaping (\texttt{\&}, \texttt{<}, \texttt{>}, \texttt{""}), obfuscation (newline v tag name, null byte), plain text preservation, double-bracket trick.
+
+    \item[AllowSafeHtml (19 testov)] Script stripping, case obfuscation, multiline script, event handler stripping (\texttt{onerror}, \texttt{onMouseOver}, \texttt{onclick} s whitespace), dangerous tag stripping (\texttt{iframe}, \texttt{svg}, \texttt{object}, \texttt{meta}, \texttt{embed}), \texttt{javascript:} v \texttt{href}, safe tag preservation (\texttt{<b>}, \texttt{<i>}, \texttt{<p>}), tokenizer-specific testy (dropnutie \texttt{on*} pri zachovaní safe attrs na rovnakom tagu, \texttt{data:} src blocking, nested SVG, unknown element handling, safe HTTPS \texttt{src}).
+
+    \item[AllowUrl (13 testov)] \texttt{javascript:}/\texttt{data:}/\texttt{vbscript:} blocking, case obfuscation, tab/newline/CR/null byte obfuscation, entity encoding, leading whitespace, safe URL preservation (HTTPS, relatívna cesta, \texttt{mailto}).
+\end{description}
+
+\subsection*{85 Comparison payloadov}
+
+Okrem 42 testovacích assertov modul definuje 85 \texttt{ComparisonPayload} záznamov bez assertov — používajú sa v Comparison tabe pre side-by-side porovnanie. Kategórie: Script Tags (15), Event Handlers (15), JavaScript URLs (15), Dangerous Tags (10), CSS Vectors (5), mXSS/HTML5 (10), Encoding Tricks (10), Safe Inputs (5).
+
+Zdroje payloadov: OWASP XSS Filter Evasion Cheat Sheet, PortSwigger XSS Cheat Sheet, HTML5 Security Cheat Sheet, mXSS research.
+
+\subsection*{Confusion matrix (Comparison tab)}
+
+DOMPurify slúži ako referencia. Matica porovnáva, či sa Elm sanitizér zhoduje s DOMPurify:
+
+\begin{verbatim}
+                  Výstupy sa zhodujú    Výstupy sa líšia
+               +--------------------+-------------------+
+  Elm blokoval |  TP (zhoda)        |  FP (iný výstup)  |
+  (output!=input)|                   |                   |
+               +--------------------+-------------------+
+  Elm prešiel  |  TN (oba prešli)   |  FN (Elm minul)   |
+  (output=input)|                   |                   |
+               +--------------------+-------------------+
+\end{verbatim}
+
+Z matice sa počítajú metriky Precision, Recall a F1 Score pre každý Elm sanitizér (regex aj tokenizer) zvlášť.
+
+% ============================================================
+\section{Príručka k demo aplikácii}
+% ============================================================
+
+\subsection*{Interactive Demo tab}
+
+Po otvorení \texttt{index.html} sú viditeľné štyri farebné karty, každá pre jednu bezpečnostnú politiku:
+
+\begin{description}
+    \item[Karta 1 — AllowTextOnly (červená)] Predvyplnená hodnotou \texttt{Hello <script>alert('XSS')</script> World}. Po kliknutí na Send sa v output paneli zobrazí \texttt{Hello World} — script tag aj jeho obsah sa kompletne odstránili.
+
+    \item[Karta 2 — AllowSafeHtml (oranžová)] Predvyplnená hodnotou \texttt{This is <b>bold</b> and <script>alert('XSS')</script>}. Po kliknutí sa zobrazí \texttt{This is \textbf{bold} and} — \texttt{<b>} tag sa zachoval, script sa stripol.
+
+    \item[Karta 3 — AllowUrl (modrá)] Predvyplnená hodnotou \texttt{javascript:alert('XSS')}. Po kliknutí sa zobrazí \textit{(blocked — dangerous URL scheme)}. Pri zmene na \texttt{https://example.com} sa zobrazí ako platný odkaz.
+
+    \item[Karta 4 — Passthrough (zelená)] Predvyplnená hodnotou \texttt{trusted internal value}. Po kliknutí sa hodnota zobrazí v log slote a v browser console (\texttt{F12}) bez akejkoľvek sanitizácie.
+\end{description}
+
+\subsection*{Test Suite tab}
+
+Zobrazuje runtime test suite s výsledkami všetkých 42 testov. Hore je summary bar (zelený = všetky prechádzajú, červený = niektoré zlyhávajú). Každý test ukazuje PASS/FAIL badge, popis, vstup (IN) a výstup (OUT). Pri FAILnutých testoch sa zobrazia konkrétne porušenia.
+
+\subsection*{Comparison tab}
+
+Elm odošle 85 payloadov do JavaScriptu, DOMPurify ich spracuje a výsledky sa zobrazia v dvoch sekciách:
+
+\begin{description}
+    \item[AllowTextOnly vs DOMPurify] Porovnanie pre plain text režim. Divergencie sú tu väčšinou očakávané --- Elm HTML-encoduje výstup, DOMPurify vracia plain text.
+    \item[AllowSafeHtml vs DOMPurify default config] Porovnanie pre HTML režim. Divergencie tu odhaľujú reálne rozdiely v tom, čo ktorý sanitizér prepustí.
+\end{description}
+
+V každej sekcii sú dve confusion matice (Regex vs DOMPurify, HTML Parser vs DOMPurify) s metrikami Precision, Recall a F1 Score. 
 
 \end{refsegment}

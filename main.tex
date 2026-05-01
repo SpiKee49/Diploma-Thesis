@@ -6,7 +6,7 @@
 % to change name, title, supervisor etc. go to preamble/preamble.tex
 \newcommand{\myFontSize}[0] {12pt}
 \newcommand{\mySpacing}[0] {1.5}
-\newcommand{\myBibliography}[0] {bib/refs, appendices/refs1}
+\newcommand{\myBibliography}[0] {bib/refs}
 
 \documentclass[12pt,a4paper,twoside,openright,slovak]{book}
 \include{preamble/preamble}
@@ -89,11 +89,6 @@
 \setcounter{page}{3}
 
 \include{appendices/appendix2}
-
-
-\renewcommand{\thepage}{\Alph{chapter}-\arabic{page}}
-\setcounter{page}{5}
-\include{appendices/appendix3}
 
 
 \end{document}

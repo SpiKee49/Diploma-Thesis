@@ -19,7 +19,7 @@ elm.json                -- Konfigurácia projektu
 
 \section{Modul Port.Middleware}
 
-\subsection{Definícia modulu a portu}
+\subsection*{Definícia modulu a portu}
 
 \begin{lstlisting}[language=Elm, caption={Port.Middleware — definícia modulu a portov}, label={lst:middleware-module}]
 port module Port.Middleware exposing
@@ -48,7 +48,7 @@ port receiveComparison
 
 Modul je jediným \texttt{port module} v aplikácii, čo realizuje centralizovaný dizajn popísaný v sekcii~5.6.2. Import \texttt{Port.HtmlParser} implementuje separáciu zodpovedností: \texttt{Middleware} vlastní API a policy routing, \texttt{HtmlParser} vlastní sanitizačnú logiku.
 
-\subsection{Typ SecurityPolicy}
+\subsection*{Typ SecurityPolicy}
 
 \begin{lstlisting}[language=Elm, caption={Port.Middleware — typ SecurityPolicy}, label={lst:middleware-policy-type}]
 type SecurityPolicy
@@ -68,7 +68,7 @@ policyToString policy =
 
 Algebraický dátový typ realizuje dizajnové rozhodnutie z Tabuľky~\ref{tab:security-policies}: kompilátor vynúti výber politiky — nie je možné zavolať API bez explicitného rozhodnutia o politike (validácia H2).
 
-\subsection{Verejné API}
+\subsection*{Verejné API}
 
 \begin{lstlisting}[language=Elm, caption={Port.Middleware — verejné API delegujúce na HtmlParser}, label={lst:middleware-api}]
 sendString : SecurityPolicy -> String -> Cmd msg
@@ -101,7 +101,7 @@ sanitize policy rawString =
 
 Funkcia \texttt{sanitize} deleguje na \texttt{Port.HtmlParser} podľa mapovania politík znázorneného na Obrázku~\ref{fig:policy-mapping}. Funkcia je exponovaná v module signature, čo umožňuje priame volanie z testovacej sady bez nutnosti prechádzať cez porty.
 
-\subsection{Regex engine ako baseline}
+\subsection*{Regex engine ako baseline}
 
 Pre porovnávaciu evaluáciu je zachovaný aj regex-based sanitizér \texttt{sanitizeRegex}. Tento engine slúži výhradne ako experimentálna kontrola — nie je určený pre produkčné použitie.
 
@@ -115,7 +115,7 @@ Implementácia \texttt{sanitizeRegex} odráža pôvodnú regex-based stratégiu 
 
 Táto sekcia popisuje implementáciu sanitizačného enginu, ktorého návrh — motivácia, pipeline architektúra, allowlisty, URL validačná stratégia — je zdokumentovaný v sekciách 5.6.4 až 5.6.6.
 
-\subsection{Allowlisty}
+\subsection*{Allowlisty}
 
 Implementácia allowlistov realizuje kategorizáciu elementov z Tabuľky~\ref{tab:element-categorization}:
 
@@ -159,7 +159,7 @@ rawTextElements =
         ]
 \end{lstlisting}
 
-\subsection{Tokenizer}
+\subsection*{Tokenizer}
 
 Tokenizer realizuje rekurzívny zostup popísaný v sekcii~5.6.4. Typový systém tokenu:
 
@@ -203,7 +203,7 @@ tokenizeLoop remaining acc =
 
 Funkcia \texttt{parseTagToken} dostáva reťazec za úvodným \texttt{<} a podľa nasledujúceho znaku dispatchuje na správny handler: \texttt{!} spúšťa parsovanie komentára alebo DOCTYPE (oba produkujú \texttt{TRaw}), \texttt{/} spúšťa parsovanie zatváraceho tagu (\texttt{TClose}), a ľubovoľný platný nameStartChar spúšťa parsovanie otváraceho tagu s atribútmi (\texttt{TOpen}). Atribúty sú parsované samostatnými funkciami, ktoré zvládajú dvojito aj jednoducho citované hodnoty aj necitované hodnoty.
 
-\subsection{Filter a renderer}
+\subsection*{Filter a renderer}
 
 Filtrovanie tokenov implementuje skip-mode mechanizmus navrhnutý v sekcii~5.6.4:
 
@@ -260,7 +260,7 @@ filterAttr attr =
 
 URL atribúty (\texttt{href}, \texttt{src}) sú validované cez \texttt{isSafeUrl} pred emitovaním. Renderer rekonštruuje bezpečné HTML z filtrovaných tokenov; \texttt{escapeAttrValue} escapuje \texttt{\&}, \texttt{"} a \texttt{<} v hodnotách atribútov.
 
-\subsection{Vylepšená validácia URL}
+\subsection*{Vylepšená validácia URL}
 
 Implementácia realizuje dvojkrokovú validáciu navrhnutú v sekcii~5.6.6 a Tabuľke~\ref{tab:url-validation-design}:
 
@@ -286,7 +286,7 @@ isSafeUrl url =
         && not (String.startsWith "&#"          normalized)
 \end{lstlisting}
 
-\subsection{Extrakcia textu a HTML kódovanie}
+\subsection*{Extrakcia textu a HTML kódovanie}
 
 \begin{lstlisting}[language=Elm, caption={Port.HtmlParser — stripToText a htmlEncode}, label={lst:htmlparser-strip}]
 stripToText : String -> String
@@ -369,7 +369,7 @@ app.ports.requestComparison.subscribe(function (payloads) {
 
 Demo aplikácia demonštruje všetky politiky v trojzáložkovej architektúre.
 
-\subsection{Trojzálošková architektúra}
+\subsection*{Trojzálošková architektúra}
 
 \begin{lstlisting}[language=Elm, caption={Demo aplikácia — Tab typ a rozšírený Model}, label={lst:demo-model}]
 type Tab
@@ -462,11 +462,11 @@ Testovacia sada obsahuje kategórie pokrývajúce hlavné útočné vektory zhrn
 
 \section{Porovnávacia evaluácia s DOMPurify}
 
-\subsection{Metodika}
+\subsection*{Metodika}
 
 Porovnávacia evaluácia zahŕňa 85 kurátorsky vybraných XSS payloadov z OWASP, PortSwigger XSS Cheatsheet, HTML5 Security Cheatsheet a mXSS výskumu \parencite{heiderich2013mxss}. Pre každý payload sa zaznamenajú výstupy troch sanitizátorov: regex engine, tokenizer engine a DOMPurify. Porovnanie prebieha cez porty — Elm odošle payloady, JavaScript spustí DOMPurify s dvoma konfiguráciami a výsledky vráti späť do Elm pre side-by-side zobrazenie.
 
-\subsection{Kľúčové zistenia}
+\subsection*{Kľúčové zistenia}
 
 Tabuľka~\ref{tab:sanitize-comparison} ukazuje reprezentatívne payloady zvýrazňujúce rozdiely medzi prístupmi.
 
@@ -527,11 +527,11 @@ Tabuľka \ref{tab:sanitize-behavior} ilustruje rozšírený prehľad správania 
 
 \section{Obmedzenia aktuálnej implementácie}
 
-\subsection{Obmedzenia tokenizera}
+\subsection*{Obmedzenia tokenizera}
 
 Tokenizer nie je spec-compliantný HTML5 parser. Neprekrýva plný HTML5 parsing algoritmus: chýba TreeBuilder (stavba DOM stromu), chýba plné error-recovery podľa špecifikácie a chýba dekódovanie HTML character references (napr. \texttt{\&\#106;} $\rightarrow$ \texttt{j}) vo vnútri hodnôt atribútov. To znamená, že entity-encoded payloady vo vnútri atribútových hodnôt môžu obísť allowlist kontroly tokenizera. Tento nedostatok je dokumentovaný v sekcii~\ref{sec:design-limitations} ako zostávajúce obmedzenie. Funkcia \texttt{isSafeUrl} ho čiastočne mitiguje blokovaním hodnôt začínajúcich na \texttt{\&\#}, ale komplexné riešenie by vyžadovalo integráciu HTML entity dekódera do tokenizera.
 
-\subsection{Zostávajúce URL vektory}
+\subsection*{Zostávajúce URL vektory}
 
 Validátor URL teraz zvláda tab/newline/null-byte injekciu a entity-encoded začiatky schém, ale nevykonáva plné URL percent-decoding pred kontrolou schémy. Double-encoding (\texttt{ja\%2576ascript:}) a case-insensitive entity references zostávajú potenciálnymi medzerami.
 
