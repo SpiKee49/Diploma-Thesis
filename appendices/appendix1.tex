@@ -1,49 +1,178 @@
 \setcounter{figure}{0}
 \setcounter{listing}{0}
 
-\chapter{Plán práce }
+\chapter{Plán práce}
 
-\section*{Učenie Elm a prostredie}
+Táto príloha dokumentuje plány práce pre všetky tri semestre riešenia diplomovej práce. Každý semester trval 12 týždňov a bol organizovaný do šiestich dvojtýždňových šprintov. Na konci každého semestra je zahrnutá reflexia priebehu.
+
+% ============================================================
+\section{Letný semester 2025 — Analýza}
+% ============================================================
+
+Prvý semester bol zameraný na analytickú časť práce: rešerš existujúceho výskumu, systematickú analýzu XSS ako problémovej domény a bezpečnostnú analýzu jazyka Elm v porovnaní s hlavnými JavaScriptovými frameworkmi.
+
+\subsection*{Šprint 1: Rešerš a súvisiaca práca}
 \begin{itemize}
-    \item \textbf{Obdobie:} 6.--19. október 2025
-    \item \textbf{Hlavný cieľ:} Základy jazyka Elm, setup prostredia, testovacia appka
-    \item \textbf{Výstup pre report:} Prostredie + testovacia appka
+    \item \textbf{Obdobie:} 17. február -- 2. marec 2025
+    \item \textbf{Hlavný cieľ:} Mapovanie existujúceho výskumu v oblasti XSS prevencie, kontextovo závislej sanitizácie, typových systémov pre webovú bezpečnosť a bezpečnosti na jazykových hraniciach
+    \item \textbf{Výstup:} Kapitola 2 (Súvisiaca práca) — prvý draft, zoznam kľúčových publikácií
 \end{itemize}
 
-\section*{Architektúra + typy}
+\subsection*{Šprint 2: Analýza XSS — typy útokov a história}
+\begin{itemize}
+    \item \textbf{Obdobie:} 3. -- 16. marec 2025
+    \item \textbf{Hlavný cieľ:} Klasifikácia typov XSS (Reflected, Stored, DOM-based), analýza evolúcie útočných techník od primitívnych injekcií po mutation XSS
+    \item \textbf{Výstup:} Kapitola 3 — sekcie o typoch útokov, historický prehľad fáz vývoja XSS
+\end{itemize}
+
+\subsection*{Šprint 3: Analýza XSS — vektory a obranné mechanizmy}
+\begin{itemize}
+    \item \textbf{Obdobie:} 17. -- 30. marec 2025
+    \item \textbf{Hlavný cieľ:} Analýza útočných vektorov, dopady XSS, existujúce obranné mechanizmy (validácia vstupov, kódovanie výstupov, CSP, HttpOnly cookies) a ich limitácie
+    \item \textbf{Výstup:} Kapitola 3 — dokončenie vrátane sekcií o organizačných výzvach a systémovom pohľade na pretrvávanie XSS
+\end{itemize}
+
+\subsection*{Šprint 4: Bezpečnostná analýza JavaScriptových frameworkov}
+\begin{itemize}
+    \item \textbf{Obdobie:} 31. marec -- 13. apríl 2025
+    \item \textbf{Hlavný cieľ:} Porovnanie prístupov k XSS ochrane v React, Angular, Vue.js a Svelte — identifikácia únikových mechanizmov a spoločných slabín
+    \item \textbf{Výstup:} Kapitola 4 — sekcie o jednotlivých frameworkoch, porovnávacia tabuľka
+\end{itemize}
+
+\subsection*{Šprint 5: Bezpečnostná analýza jazyka Elm}
+\begin{itemize}
+    \item \textbf{Obdobie:} 14. -- 27. apríl 2025
+    \item \textbf{Hlavný cieľ:} Analýza interných bezpečnostných mechanizmov Elmu, identifikácia portovej hranice ako bezpečnostnej medzery, porovnanie s frameworkmi z predchádzajúceho šprintu
+    \item \textbf{Výstup:} Kapitola 4 — dokončenie vrátane záverov o unikátnej pozícii Elmu a identifikácii výskumnej medzery
+\end{itemize}
+
+\subsection*{Šprint 6: Finalizácia a príprava odovzdania}
+\begin{itemize}
+    \item \textbf{Obdobie:} 28. apríl -- 11. máj 2025
+    \item \textbf{Hlavný cieľ:} Revízia všetkých analytických kapitol, konzultácia s vedúcim, príprava podkladov pre ďalší semester
+    \item \textbf{Výstup:} Finálne verzie kapitol 2--4, odovzdanie semestrálneho reportu
+\end{itemize}
+
+\subsubsection*{Reflexia — Letný semester 2025}
+
+Prvý semester prebiehal podľa stanoveného plánu. Všetky dvojtýždňové šprinty boli realizované v plnom rozsahu. Analytická časť práce bola dokončená včas a vytvorila solídny základ pre nadväzujúci semester zameraný na návrh a implementáciu. Kľúčovým výstupom bola identifikácia portovej hranice Elm--JavaScript ako nechránenej bezpečnostnej medzery, ktorá priamo motivovala smerovanie ďalšieho výskumu.
+
+% ============================================================
+\section{Zimný semester 2025 — Návrh a implementácia}
+% ============================================================
+
+Druhý semester bol zameraný na návrh architektonického riešenia a implementáciu prvého proof-of-concept s regex-based sanitizačným enginom.
+
+\subsection*{Šprint 1: Učenie Elm a prostredie}
+\begin{itemize}
+    \item \textbf{Obdobie:} 6. -- 19. október 2025
+    \item \textbf{Hlavný cieľ:} Základy jazyka Elm, setup prostredia, testovacia appka
+    \item \textbf{Výstup:} Prostredie + testovacia aplikácia
+\end{itemize}
+
+\subsection*{Šprint 2: Architektúra + typy}
 \begin{itemize}
     \item \textbf{Obdobie:} 20. október -- 2. november 2025
     \item \textbf{Hlavný cieľ:} Vytvorenie SafeString, SafeHtml, modul Html.Safe
-    \item \textbf{Výstup pre report:} Funkčný prototyp sanitizácie + testy
+    \item \textbf{Výstup:} Funkčný prototyp sanitizácie + testy
 \end{itemize}
 
-\section*{Sanitizačný engine}
+\subsection*{Šprint 3: Sanitizačný engine}
 \begin{itemize}
-    \item \textbf{Obdobie:} 3.--16. november 2025
+    \item \textbf{Obdobie:} 3. -- 16. november 2025
     \item \textbf{Hlavný cieľ:} Kontextovo závislé escapovanie, SecurityPolicy
-    \item \textbf{Výstup pre report:} Rozšírené funkcie + ukážka politiky
+    \item \textbf{Výstup:} Rozšírené funkcie + ukážka politiky
 \end{itemize}
 
-\section*{Integrácia + JSON}
+\subsection*{Šprint 4: Integrácia + JSON}
 \begin{itemize}
-    \item \textbf{Obdobie:} 17.--30. november 2025
+    \item \textbf{Obdobie:} 17. -- 30. november 2025
     \item \textbf{Hlavný cieľ:} Integrácia s Elm portami a JSON validátory
-    \item \textbf{Výstup pre report:} JSON validácia + testovacie scenáre
+    \item \textbf{Výstup:} JSON validácia + testovacie scenáre
 \end{itemize}
 
-\section*{Testovanie + demo}
+\subsection*{Šprint 5: Testovanie + demo}
 \begin{itemize}
-    \item \textbf{Obdobie:} 1.--14. december 2025
+    \item \textbf{Obdobie:} 1. -- 14. december 2025
     \item \textbf{Hlavný cieľ:} Unit testy, demo aplikácia, bezpečnostné testy
-    \item \textbf{Výstup pre report:} Testovacia appka + report výkonu
+    \item \textbf{Výstup:} Testovacia appka + report výkonu
 \end{itemize}
 
-\section*{Dokumentácia}
+\subsection*{Šprint 6: Dokumentácia}
 \begin{itemize}
-    \item \textbf{Obdobie:} 15.--31. december 2025
+    \item \textbf{Obdobie:} 15. -- 31. december 2025
     \item \textbf{Hlavný cieľ:} Dokumentácia, finalizácia, príprava odovzdania
-    \item \textbf{Výstup pre report:} Dokumentácia + finálny projekt
+    \item \textbf{Výstup:} Dokumentácia + finálny projekt
 \end{itemize}
 
-\newpage
-\let\cleardoublepage\clearpage
+\subsubsection*{Reflexia — Zimný semester 2025}
+
+Druhý semester prebiehal podľa plánu a všetky šprinty boli zrealizované v stanovenom rozsahu. Hlavným výstupom bola funkčná implementácia middleware s regex-based sanitizačným enginom a štyrmi bezpečnostnými politikami. Počas semestra sa ukázalo, že pôvodný prístup cez opaque typy (Iterácia 2) nie je dostatočný, čo viedlo k architektonickému pivotu smerom k port middleware (Iterácia 3). Tento pivot bol kľúčovým momentom výskumu a potvrdil správnosť iteratívneho prístupu Design Science Research.
+
+% ============================================================
+\section{Letný semester 2026 — Dokončenie a evaluácia}
+% ============================================================
+
+Tretí semester bol zameraný na zapracovanie spätnej väzby od komisie, preformulovanie výskumného rámcovania práce, implementáciu tokenizer-based HTML parsera, vytvorenie demo aplikácie, evaluáciu a prípravu článku na konferenciu IITSRC.
+
+\subsection*{Šprint 1: Zapracovanie spätnej väzby a preformulovanie}
+\begin{itemize}
+    \item \textbf{Obdobie:} 16. február -- 1. marec 2026
+    \item \textbf{Hlavný cieľ:} Zapracovanie pripomienok komisie z predchádzajúceho semestra, preformulovanie myšlienky práce smerom k iteratívnemu dizajnovému štúdiu (DSR), formulácia výskumnej hypotézy H1--H3
+    \item \textbf{Výstup:} Preštruktúrovaná Kapitola 5 — výskumná hypotéza a metodológia, rozšírená Kapitola 2 (Súvisiaca práca)
+\end{itemize}
+
+\subsection*{Šprint 2: Konferenčný článok IITSRC}
+\begin{itemize}
+    \item \textbf{Obdobie:} 2. -- 15. marec 2026
+    \item \textbf{Hlavný cieľ:} Príprava článku na konferenciu IITSRC — adaptácia výskumu do IEEE formátu, formulácia prínosu ako iteratívnej dizajnovej štúdie
+    \item \textbf{Výstup:} Článok IITSRC (5 strán, 36 referencií), vrátane Related Work, Research Hypothesis a Iterative Design sekcií
+\end{itemize}
+
+\subsection*{Šprint 3: Tokenizer-based HTML parser}
+\begin{itemize}
+    \item \textbf{Obdobie:} 16. -- 29. marec 2026
+    \item \textbf{Hlavný cieľ:} Implementácia modulu \texttt{Port.HtmlParser} — rekurzívny zostup, allowlist filtrovanie, skip-mode mechanizmus pre rawTextElements, URL validácia
+    \item \textbf{Výstup:} Funkčný tokenizer-based sanitizačný engine nahrádzajúci regex prístup
+\end{itemize}
+
+\subsection*{Šprint 4: Demo aplikácia a testovacia sada}
+\begin{itemize}
+    \item \textbf{Obdobie:} 30. marec -- 12. apríl 2026
+    \item \textbf{Hlavný cieľ:} Trojzáložková demo aplikácia (Demo, Tests, Comparison), runtime testovacia sada s 85+ XSS payloadmi, integrácia porovnania s DOMPurify cez porty
+    \item \textbf{Výstup:} Kompletná demo aplikácia, testovacia sada pokrývajúca všetky kategórie útokov
+\end{itemize}
+
+\subsection*{Šprint 5: Evaluácia a porovnanie}
+\begin{itemize}
+    \item \textbf{Obdobie:} 13. -- 26. apríl 2026
+    \item \textbf{Hlavný cieľ:} Porovnávacia evaluácia tokenizer vs. regex vs. DOMPurify, písanie kapitoly Implementácia (Kapitola 6), dokumentácia obmedzení
+    \item \textbf{Výstup:} Evaluačné tabuľky, kapitola Implementácia (draft)
+    \item \textbf{Poznámka:} Tento šprint nebol realizovaný v plnom rozsahu kvôli časovému zaťaženiu. Niektoré aspekty evaluácie boli spracované na úrovni draftu a zostali nedostatky v dokumentácii niektorých edge-case obmedzení.
+\end{itemize}
+
+\subsection*{Šprint 6: Finalizácia a príprava obhajoby}
+\begin{itemize}
+    \item \textbf{Obdobie:} 27. apríl -- 4. máj 2026
+    \item \textbf{Hlavný cieľ:} Finalizácia kapitoly Záver, revízia celej práce, jazyková korektúra, príprava prezentácie na obhajobu
+    \item \textbf{Výstup:} Kompletný draft práce, prezentácia
+    \item \textbf{Poznámka:} Podobne ako predchádzajúci šprint, aj tento bol ovplyvnený časovým tlakom. V práci zostali identifikované nedostatky — predovšetkým neúplné dekódovanie HTML entít v tokenizeri a neriešený vstupný vektor (JS $\rightarrow$ Elm) — ktoré sú transparentne zdokumentované v evaluačnej časti práce a definované ako smer budúcej práce.
+\end{itemize}
+
+\subsubsection*{Reflexia — Letný semester 2026}
+
+Tretí semester bol najnáročnejší z hľadiska rozsahu úloh: okrem implementačnej práce (tokenizer, demo, testy) bolo potrebné zásadne preformulovať výskumný rámec práce a pripraviť konferenčný článok. Prvé štyri šprinty prebehli podľa plánu a pokryli hlavné míľniky — zapracovanie spätnej väzby, IITSRC článok, HTML parser a demo aplikáciu. Posledné dva šprinty (evaluácia a finalizácia) neboli realizované v plnom rozsahu kvôli kumulácii časového zaťaženia, čo sa prejavilo zostávajúcimi nedostatkami v práci. Tieto nedostatky sú otvorene pomenované v kapitolách o obmedzeniach a budúcej práci, čo je v súlade s princípom transparentnosti Design Science Research metodológie — identifikácia zostávajúcich obmedzení je rovnako hodnotná ako samotné riešenie.
+
+% ============================================================
+\section*{Celkové zhodnotenie}
+% ============================================================
+
+Diplomová práca bola realizovaná v priebehu troch semestrov, pričom každý semester zodpovedal jednej hlavnej fáze výskumného procesu podľa metodológie Design Science Research.
+
+Prvý semester (Letný 2025) bol analytický: vybudoval teoretický základ práce, zmapoval existujúci výskum a identifikoval konkrétnu výskumnú medzeru — nechránený vstupný vektor na portovej hranici Elm--JavaScript. Táto fáza prebehla v plnom rozsahu a bez výrazných odchýlok od plánu.
+
+Druhý semester (Zimný 2025) bol návrhovo-implementačný: priniesol prvý funkčný artefakt — port middleware s regex-based sanitizačným enginom — a zároveň architektonický pivot od opaque typového prístupu k middleware modelu. Tento pivot bol kľúčovým iteračným momentom a potvrdil vhodnosť DSR ako výskumného rámca pre tento typ technickej práce.
+
+Tretí semester (Letný 2026) bol najkomplexnejší: zahŕňal preformulovanie výskumného rámca, prípravu konferenčného článku, implementáciu tokenizer-based parsera a evaluáciu. Prvé štyri šprinty boli úspešne zrealizované; posledné dva boli ovplyvnené časovým tlakom a niektoré aspekty evaluácie zostali na úrovni draftu.
+
+Z hľadiska celkového hodnotenia práca splnila primárny cieľ: navrhla, implementovala a čiastočne evaluovala artefakt pre bezpečnú sanitizáciu XSS vstupov na portovej hranici Elm--JavaScript. Kľúčové prínosy zahŕňajú tri výskumné iterácie dokumentujúce evolúciu riešenia, tokenizer-based sanitizačný engine odolný voči regex bypass útokom, testovaciu sadu pokrývajúcu 85+ XSS payloadov a konferenčný článok pre IITSRC 2026. Identifikované obmedzenia — predovšetkým neúplné dekódovanie HTML entít a neriešený spätný vstupný vektor (JS $\rightarrow$ Elm) — sú transparentne zdokumentované a definujú konkrétny smer budúcej práce.

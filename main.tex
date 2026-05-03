@@ -31,24 +31,18 @@
 
 % Table of contents
 \tableofcontents{}
-\clearpage\null\thispagestyle{empty}
-\newpage
 \thispagestyle{plain}
 \include{content/listings}
-\thispagestyle{empty}
 \listoffigures
 
 \begingroup
 \listoftables
-\newpage
-\clearpage\null\thispagestyle{empty}
 \endgroup
 
 % References segment
 \begin{refsegment}
 
     % Introduction
-    %\clearpage\null
     \input{content/intro}
 
     % Related Workd
@@ -82,7 +76,6 @@
 \renewcommand{\thepage}{\Alph{chapter}-\arabic{page}}
 \setcounter{page}{1}
 
-%\clearpage\null
 \include{appendices/appendix1}
 
 \renewcommand{\thepage}{\Alph{chapter}-\arabic{page}}

@@ -84,55 +84,8 @@ Obrázok \ref{fig:security-perimeter} ilustruje bezpečnostný model Elm, ktorý
 
 \begin{figure}[h]
     \centering
-    \begin{tikzpicture}[
-        node distance=1.2cm and 1.8cm,
-        box/.style={draw, rounded corners, minimum width=2.6cm, minimum height=0.9cm, align=center, font=\small},
-        safebox/.style={box, fill=green!15, draw=green!60!black},
-        unsafebox/.style={box, fill=red!12, draw=red!60!black},
-        neutralbox/.style={box, fill=gray!10, draw=gray!50},
-        arrow/.style={-{Stealth}, thick},
-        safearrow/.style={arrow, draw=green!60!black},
-        unsafearrow/.style={arrow, draw=red!60!black, dashed},
-        label/.style={font=\small\bfseries}
-    ]
-
-    % SAFE ZONE
-    \node[safebox] (elmruntime) {Elm Runtime};
-    \node[safebox, right=of elmruntime] (vdom) {Virtual DOM\\(VDom zábrany)};
-    \node[safebox, right=of vdom] (rendering) {Bezpečné\\renderovanie};
-
-    \draw[safearrow] (elmruntime) -- node[above, font=\tiny] {zmeny stavu} (vdom);
-    \draw[safearrow] (vdom) -- node[above, font=\tiny] {sanitizovaný výstup} (rendering);
-
-    % UNSAFE ZONE - data sources
-    \node[unsafebox, below=2.2cm of elmruntime] (userdata) {Používateľský\\vstup};
-    \node[unsafebox, right=1.0cm of userdata] (richtext) {Rich Text\\HTML};
-    \node[unsafebox, right=1.0cm of richtext] (urls) {URL\\reťazce};
-
-    % Port
-    \node[neutralbox, right=2.2cm of richtext, yshift=0.7cm] (port) {\textbf{Port}\\(bez sanitizácie)};
-
-    % JS side
-    \node[unsafebox, right=1.8cm of port] (js) {JavaScript\\(innerHTML)};
-
-    % Arrows from data to port
-    \draw[unsafearrow] (userdata) -- (port);
-    \draw[unsafearrow] (richtext) -- (port);
-    \draw[unsafearrow] (urls) -- (port);
-
-    % Arrow port to JS
-    \draw[unsafearrow] (port) -- node[above, font=\tiny] {surové dáta} (js);
-
-    % Zone labels
-    \begin{scope}[on background layer]
-        \node[draw=green!60!black, fill=green!6, rounded corners, fit=(elmruntime)(vdom)(rendering),
-              label={[green!60!black, xshift=-0.3cm]above:Bezpečná zóna}] (safezone) {};
-        \node[draw=red!60!black, fill=red!5, rounded corners, fit=(userdata)(richtext)(urls)(port)(js),
-              label={[red!60!black]above:Nechránená zóna}] (unsafezone) {};
-    \end{scope}
-
-    \end{tikzpicture}
-    \caption{Bezpečnostný perimeter Elm: zelená zóna ukazuje chránený renderovací reťazec, červená zóna ilustruje, ako dáta prechádzajú cez portovú hranicu bez sanitizácie.}
+    \includegraphics[width=0.8\textwidth]{assets/images/fig1.png}
+ \caption{Bezpečnostný perimeter Elm: zelená zóna ukazuje chránený renderovací reťazec, červená zóna ilustruje, ako dáta prechádzajú cez portovú hranicu bez sanitizácie.}
     \label{fig:security-perimeter}
 \end{figure}
 
@@ -142,7 +95,16 @@ Obrázok \ref{fig:security-perimeter} ilustruje bezpečnostný model Elm, ktorý
 
 Prvý prístup vychádzal z priameho aplikovania poznatkov z práce Swamyho et al.\ \parencite{swamy2013secure} a Lekiesa et al.\ \parencite{lekies2021hardening}: ak typový systém dokáže rozlíšiť bezpečný a nebezpečný reťazec, je možné vynútiť sanitizáciu na úrovni kompilátora. Navrhli sme jednoduchý typový alias \texttt{SafeString = String} spolu s funkciou \texttt{sanitizeHtml : String -> SafeString}, ktorá aplikuje HTML entity kódovanie na päť kritických znakov (\texttt{\&}, \texttt{<}, \texttt{>}, \texttt{"}, \texttt{'}). Myšlienka bola, že vývojár bude musieť explicitne zavolať \texttt{sanitizeHtml} a získa späť \texttt{SafeString}, ktorý možno bezpečne použiť v renderovaní.
 
-\subsection*{Vyhodnotenie — prečo nestačilo}
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\textwidth]{assets/images/first-iteration.png}
+    \caption{Type alias \texttt{SafeString = String}. Kompiler nie je schopný rozlíšiť rozdiel medzi aliasom typu a samotným typom, čím nie je schopný dodržiavať bezpečnostné záruky.}
+    \label{fig:iter1-alias}
+
+\end{figure}
+
+
+\subsection*{Zhodnotenie a nedostatky}
 
 Tento prístup má zásadný nedostatok, ktorý Pierce \parencite{pierce2002types} popisuje ako problém štrukturálnej transparentnosti typových aliasov: \textbf{kompilátor Elmu nerozlišuje \texttt{SafeString} od \texttt{String}}. Typový alias je len konvencia pojmenovánia — bezpečnostná záruka je čisto konvencionálna a nevynútená.
 
@@ -159,6 +121,7 @@ Tento prístup poskytuje skutočnú záruku na úrovni kompilátora (validácia 
 \subsection*{Architektonické rozhodnutie — od konceptu k hranici}
 
 Napriek teoretickej elegancii mal tento prístup tri kritické praktické zlyhania, ktoré viedli k prehodnoteniu:
+
 
 \begin{enumerate}
     \item \textbf{Nerieši výstupný vektor:} Tento návrh nijako nechráni dáta opúšťajúce Elm cez porty. Vývojár by stále mohol poslať nespracovaný reťazec do JavaScriptu, kde by bol zneužitý. Rieši menej závažný problém.
@@ -181,9 +144,9 @@ Toto prehodnotenie viedlo k zásadnému architektonickému poznaniu: \textbf{sku
     % Iteration 1
     \node[box, fill=orange!15, draw=orange!60] (iter1) {Iterácia 1\\Typový alias\\(neúčinné)};
     % Iteration 2
-    \node[box, fill=yellow!20, draw=yellow!60!black, right=1.5cm of iter1] (iter2) {Iterácia 2\\Opaque typ\\(nesprávne miesto)};
+    \node[box, fill=yellow!20, draw=yellow!60!black, right=2.5cm of iter1] (iter2) {Iterácia 2\\Opaque typ\\(nesprávne miesto)};
     % Iteration 3
-    \node[box, fill=green!15, draw=green!60!black, right=1.5cm of iter2] (iter3) {Iterácia 3\\Port Middleware\\(správne miesto)};
+    \node[box, fill=green!15, draw=green!60!black, right=2.5cm of iter2] (iter3) {Iterácia 3\\Port Middleware\\(správne miesto)};
 
     \draw[arrow, draw=orange!60] (iter1) -- node[above, font=\tiny] {potrebuje skutočný typ} (iter2);
     \draw[arrow, draw=yellow!60!black] (iter2) -- node[above, font=\tiny] {presun k hranici} (iter3);
@@ -224,32 +187,27 @@ Obrázok~\ref{fig:component-architecture} zobrazuje komponentovú architektúru 
     ]
 
     % Application layer - Elm
-    \node[elmcomp] (main) {\textbf{Main.elm}\\UI + tab routing};
-    \node[elmcomp, below left=1.2cm and 0.3cm of main] (tests) {\textbf{Tests.elm}\\testovacia sada};
-    \node[portcomp, below right=1.2cm and 0.3cm of main] (middleware) {\textbf{Port.Middleware}\\port gateway\\+ policy routing};
+    \node[elmcomp] (main) {\textbf{Main.elm}\\ Koreň aplikácie};
+    \node[portcomp, below=1.2cm of main] (middleware) {\textbf{Port.Middleware}\\port gateway\\+ policy routing};
     \node[elmcomp, below=1.2cm of middleware] (htmlparser) {\textbf{Port.HtmlParser}\\tokenizer +\\allowlist filter};
 
     % Technology layer - boundary + JS
-    \node[comp, draw=red!70, fill=red!8, below=1.2cm of htmlparser, xshift=1.5cm] (portboundary) {\textbf{Portová hranica}\\(Elm $\leftrightarrow$ JS)};
+    \node[comp, draw=red!70, fill=red!8, right=1.2cm of middleware, xshift=1.5cm] (portboundary) {\textbf{Portová hranica}\\(Elm $\leftrightarrow$ JS)};
     \node[jscomp, right=1.4cm of portboundary] (jshandler) {\textbf{index.html}\\JS handler};
-    \node[extcomp, below=0.8cm of jshandler] (dompurify) {\textbf{DOMPurify}\\externá knižnica};
 
     % Dependencies
     \draw[dep] (main) -- (middleware);
-    \draw[dep] (main) -- (tests);
-    \draw[dep] (tests) -- (middleware);
     \draw[dep] (middleware) -- (htmlparser);
 
     % Port crossing
-    \draw[portarrow] (middleware) -- node[right, font=\tiny, text=red!60] {sendToJS} (portboundary);
+    \draw[portarrow] (middleware) -- node[right=-0.5cm,below=-0.5cm, font=\small, text=red!60] {sendToJS} (portboundary);
     \draw[arrow] (portboundary) -- (jshandler);
-    \draw[dep] (jshandler) -- (dompurify);
 
     % Layer labels
     \begin{scope}[on background layer]
-        \node[draw=green!60!black, fill=green!4, rounded corners, fit=(main)(tests)(middleware)(htmlparser),
+        \node[draw=green!60!black, fill=green!4, rounded corners, fit=(main)(middleware)(htmlparser),
               inner sep=10pt, label={[green!60!black, font=\small\bfseries]above:Aplikačná vrstva (Elm)}] {};
-        \node[draw=gray!50, fill=gray!4, rounded corners, fit=(portboundary)(jshandler)(dompurify),
+        \node[draw=gray!50, fill=gray!4, rounded corners, fit=(portboundary)(jshandler),
               inner sep=10pt, label={[gray!60, font=\small\bfseries]above:Technologická vrstva (JS)}] {};
     \end{scope}
 
@@ -261,9 +219,8 @@ Obrázok~\ref{fig:component-architecture} zobrazuje komponentovú architektúru 
 Kľúčové dizajnové rozhodnutia vyplývajúce z tejto architektúry:
 
 \begin{itemize}
-    \item \textbf{Jediný port module:} \texttt{Port.Middleware} je jediným modulom v aplikácii deklarovaným ako \texttt{port module}. Toto centralizované usporiadanie garantuje, že každý bit dát opúšťajúci Elm prechádza cez sanitizačný engine. Ostatné moduly (\texttt{Main}, \texttt{Tests}, \texttt{HtmlParser}) sú bežné Elm moduly bez portov.
+    \item \textbf{Jediný port module:} \texttt{Port.Middleware} je jediným modulom v aplikácii deklarovaným ako \texttt{port module}. Toto centralizované usporiadanie garantuje, že každý bit dát opúšťajúci Elm prechádza cez sanitizačný engine. Ostatné moduly (\texttt{Main}, \texttt{HtmlParser}) sú bežné Elm moduly bez portov.
     \item \textbf{Separácia zodpovedností:} \texttt{Port.Middleware} vlastní API a policy routing (rozhoduje \textit{akú} stratégiu aplikovať). \texttt{Port.HtmlParser} vlastní sanitizačnú logiku (rozhoduje \textit{ako} sanitizovať). Táto separácia umožňuje nahradiť sanitizačný engine bez zmeny verejného API.
-    \item \textbf{Priama testovateľnosť:} \texttt{Tests.elm} importuje \texttt{Port.Middleware} a volá funkciu \texttt{sanitize} priamo — bez nutnosti prechádzať cez porty. To je možné, pretože \texttt{sanitize} je čistá funkcia exponovaná v module signature.
 \end{itemize}
 
 \subsection*{Návrh systému bezpečnostných politík}
@@ -310,22 +267,22 @@ Obrázok~\ref{fig:policy-mapping} zobrazuje komplexné mapovanie politík naprie
     \node[pbox, fill=gray!8] (j1) at (9.8, -0.9) {\texttt{textContent}};
 
     % Row 2 - AllowSafeHtml
-    \node[pbox, fill=red!8] (p2) at (0, -2.1) {AllowSafeHtml};
-    \node[pbox, fill=green!8] (s2) at (3.2, -2.1) {sanitize\\(tokenize $\rightarrow$ filter $\rightarrow$\\render)};
-    \node[pbox, fill=blue!8] (t2) at (6.6, -2.1) {\texttt{"safe-html"}};
-    \node[pbox, fill=gray!8] (j2) at (9.8, -2.1) {DOMPurify\\$\rightarrow$ \texttt{innerHTML}};
+    \node[pbox, fill=red!8] (p2) at (0, -3.1) {AllowSafeHtml};
+    \node[pbox, fill=green!8] (s2) at (3.2, -3.1) {sanitize\\(tokenize $\rightarrow$ filter $\rightarrow$\\render)};
+    \node[pbox, fill=blue!8] (t2) at (6.6, -3.1) {\texttt{"safe-html"}};
+    \node[pbox, fill=gray!8] (j2) at (9.8, -3.1) {\texttt{innerHTML}};
 
     % Row 3 - AllowUrl
-    \node[pbox, fill=red!8] (p3) at (0, -3.2) {AllowUrl};
-    \node[pbox, fill=green!8] (s3) at (3.2, -3.2) {isSafeUrl\\(normalize $\rightarrow$\\scheme check)};
-    \node[pbox, fill=blue!8] (t3) at (6.6, -3.2) {\texttt{"url"}};
-    \node[pbox, fill=gray!8] (j3) at (9.8, -3.2) {\texttt{.href}};
+    \node[pbox, fill=red!8] (p3) at (0, -4.2) {AllowUrl};
+    \node[pbox, fill=green!8] (s3) at (3.2, -4.2) {isSafeUrl\\(normalize $\rightarrow$\\scheme check)};
+    \node[pbox, fill=blue!8] (t3) at (6.6, -4.2) {\texttt{"url"}};
+    \node[pbox, fill=gray!8] (j3) at (9.8, -4.2) {\texttt{.href}};
 
     % Row 4 - Passthrough
-    \node[pbox, fill=red!8] (p4) at (0, -4.2) {Passthrough};
-    \node[pbox, fill=green!8] (s4) at (3.2, -4.2) {identita\\(bez zmeny)};
-    \node[pbox, fill=blue!8] (t4) at (6.6, -4.2) {\texttt{"passthrough"}};
-    \node[pbox, fill=gray!8] (j4) at (9.8, -4.2) {\texttt{console.log}\\/ bezpečné API};
+    \node[pbox, fill=red!8] (p4) at (0, -5.2) {Passthrough};
+    \node[pbox, fill=green!8] (s4) at (3.2, -5.2) {identita\\(bez zmeny)};
+    \node[pbox, fill=blue!8] (t4) at (6.6, -5.2) {\texttt{"passthrough"}};
+    \node[pbox, fill=gray!8] (j4) at (9.8, -5.2) {\texttt{console.log}\\/ bezpečné API};
 
     % Arrows
     \foreach \i in {1,2,3,4} {
@@ -401,11 +358,8 @@ Navrhujeme preto tokenizer-based sanitizačný engine, ktorý pracuje na rovnak�
 Tokenizer navrhujeme ako rekurzívny zostup, single-pass algoritmus, ktorý konzumuje vstupný reťazec zľava doprava. Každý znak \texttt{<} spúšťa dispatch na príslušný handler podľa nasledujúceho znaku: \texttt{!} dispatchuje na parsovanie komentára alebo DOCTYPE, \texttt{/} na parsovanie zatváraceho tagu a ľubovoľný planý \textit{nameStartChar} na parsovanie otváraceho tagu s atribútmi. Tokeny sú typizované do štyroch variantov: \texttt{TText} (textový obsah), \texttt{TOpen} (otváracie tagy s atribútmi), \texttt{TClose} (zatváracie tagy) a \texttt{TRaw} (komentáre, DOCTYPE — vždy zahodené). Tento návrh tokenu je minimalistický zámerné: prehliadačové konštrukcie, ktoré nepotrebujeme spracovávať (processing instructions, CDATA), sú subsumované pod \texttt{TRaw} a zahodené.
 
 Filtrovanie implementuje \textit{skip-mode} mechanizmus: keď filter narazí na element z množiny \texttt{rawTextElements}, vstúpi do režimu preskakovania a zahodí všetky tokeny až po zodpovedajúci zatvárací tag, pričom správne sleduje hĺbku vnorenia (napr. vnorené \texttt{<svg>} v SVG). Tento prístup garantuje, že elementy schopné spúšťať skripty sú zahodené vrátane ich celého obsahu — nie iba samotné tagy.
-
-\subsection*{Prakticky priklad navrhovanej funkcionality tokenizera}
-
+\subsection*{Praktický príklad navrhovanej funkcionality tokenizera}
 \subsubsection*{HTML vstup}
- 
 \begin{lstlisting}[language=HTML]
 <div class="safe">
   Bezpecny text
@@ -413,9 +367,7 @@ Filtrovanie implementuje \textit{skip-mode} mechanizmus: keď filter narazí na 
   <p>Iny text</p>
 </div>
 \end{lstlisting}
- 
 \subsubsection*{Faza 1: Tokenizácia}
- 
 Algoritmus číta vstupný reťazec \textbf{zľava doprava}, znak po znaku. Ak natrafí na \texttt{<}, 
 rozhodne sa podľa nasledujucého znaku, či ide o otvaracie tagy, zatvaracie tagy, komentar alebo iný konštrukt.
 
@@ -459,9 +411,7 @@ rozhodne sa podľa nasledujucého znaku, či ide o otvaracie tagy, zatvaracie ta
 \end{algorithm}
  
 \subsubsection*{Vysledok tokenizácie}
-
 Výsledkom procesu tokenizácie je zoznam objektov odzrkadlujúci štruktúru textu.
- 
 \begin{lstlisting}[language=Python, breaklines=true]
 tokens = [
     TOpen(tag="div", attrs={"class": "safe"}),
@@ -538,10 +488,10 @@ Keď filter narazí na element z množiny nepovolených značiek, vstúpi do re�
 Citam token po tokene:
  
 |- TOpen("div", {"class": "safe"})
-|  +- Pokračujem (div je bezpečný)
+|  +- Pokracujem (div je bezpecny)
  
-|- TText("  Bezpečný text  ")
-|  +- Pokračujem (mimo skip-modu)
+|- TText("  Bezpecny text  ")
+|  +- Pokracujem (mimo skip-modu)
  
 |- TOpen("script", {})
 |  +- JE v rawTextElements
@@ -549,7 +499,7 @@ Citam token po tokene:
 |     skipDepth = 1, skipTag = "script"
  
 |- TText("alert('hacker!')")
-|  +- ZAHODÍM (sme v skip-mode)
+|  +- ZAHODIM (sme v skip-mode)
  
 |- TClose("script")
 |  +- tag == skipTag AND skipDepth = 1
@@ -557,19 +507,19 @@ Citam token po tokene:
 |  +- DEAKTIVUJ SKIP-MODE
  
 |- TText("  ")
-|  +- Pokračujem (skip-mode je vypnutý)
+|  +- Pokracujem (skip-mode je vypnuty)
  
 |- TOpen("p", {})
-|  +- Pokračujem (p je bezpečný)
+|  +- Pokracujem (p je bezpecny)
  
 |- TText("Iny text")
-|  +- Pokračujem
+|  +- Pokracujem
  
 |- TClose("p")
-|  +- Pokračujem
+|  +- Pokracujem
  
 +- TClose("div")
-   +- Pokračujem
+   +- Pokracujem
 \end{lstlisting}
  
 \subsubsection*{Výstup po filtrovaní}
@@ -584,7 +534,7 @@ Citam token po tokene:
 
 \subsection*{Návrh allowlistov a kategorizácia elementov}
 
-Allowlist-based prístup (whitelist) je navrhnutý v súlade s odporúčaniami OWASP \parencite{owasp2023prevention}: explicitne povoliť bezpečné konštrukcie je robustnejšie ako snažiť sa zakázať všetky nebezpečné (blacklist), pretože nové útočné vektory sa objavujú rýchlejšie, ako je možné aktualizovať zoznam zakázaných konštrukcií.
+Allowlist-based prístup (whitelist) je navrhnutý v súlade s odporúčaniami \\ OWASP \parencite{owasp2023prevention}: explicitne povoliť bezpečné konštrukcie je robustnejšie ako snažiť sa zakázať všetky nebezpečné (blacklist), pretože nové útočné vektory sa objavujú rýchlejšie, ako je možné aktualizovať zoznam zakázaných konštrukcií.
 
 Elementy sú kategorizované do dvoch skupín: povolené elementy spracované cez allowlist a blokované elementy, ktorých celé podstromy sú zahodené. Tabuľka~\ref{tab:element-categorization} zobrazuje dizajnovú taxonómiu.
 
@@ -664,7 +614,7 @@ Tabuľka~\ref{tab:url-validation-design} ilustruje navrhované správanie valid�
 
 \subsection*{Návrh viacvrstvovej obrany (defence-in-depth)}
 
-Žiadny jednotlivý sanitizačný mechanizmus nie je dostatočný proti všetkým známym vektorom. Heiderich et al.\ \parencite{heiderich2013mxss} ukázali, že mutation XSS (mXSS) špecificky zneužíva medzeru medzi parserom sanitizéra a parserom prehliadača. Navrhujeme preto dvojvrstvovú architektúru, kde dve nezávislé sanitizačné vrstvy používajú odlišné prístupy k parsovaniu.
+Žiadny jednotlivý sanitizačný mechanizmus nie je dostatočný proti všetkým známym vektorom. Heiderich et al.\ \parencite{heiderich2013mxss} ukázali, že mutation XSS (mXSS) špecificky zneužíva medzeru medzi parserom sanitizéra a parserom prehliadača. Navrhujeme preto dvojvrstvovú architektúru, kde dve nezávislé sanitizačné vrstvy používajú odlišné prístupy k parsovaniu. \textbf{Nakoľko sa v tejto práci venujeme výlučne prostrediu jazyka Elm, toto riešenie navrhujeme pre optimalne fungovanie ale nebudeme ho implementovať, nakoľko tento návrh presahuje rozsah samotného prostredia jazyka Elm.}
 
 Obrázok~\ref{fig:defence-in-depth} znázorňuje navrhovaný model viacvrstvovej obrany.
 
@@ -785,7 +735,7 @@ Tabuľka \ref{tab:tech-comparison} zasadzuje náš POC do kontextu existujúcich
     \centering
     \caption{Porovnanie XSS ochranných mechanizmov naprieč technológiami}
     \label{tab:tech-comparison}
-    \begin{tabularx}{\textwidth}{|l|c|c|c|}
+    \begin{tabularx}{\textwidth}{|l|c|c|X|}
         \hline
         \textbf{Technológia} & \textbf{Auto-escapovanie} & \textbf{Bypass} & \textbf{Hranica s JS} \\
         \hline

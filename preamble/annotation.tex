@@ -16,7 +16,7 @@
 
     Supervisor: \mySupervisor
 
-    January 2026%
+    May 2026%
 \end{minipage}
 
 \bigskip{}
@@ -29,10 +29,7 @@ The proof-of-concept now includes a tokenizer-based HTML sanitizer (\texttt{Port
 
 \newpage{}\thispagestyle{empty}
 
-\newpage
-\thispagestyle{empty}
-\mbox{}
-\newpage
+
 
 \thispagestyle{empty}
 \section*{Anotácia}
@@ -61,23 +58,6 @@ Hlavným prínosom práce je návrh a implementácia middleware knižnice pre El
 Proof-of-concept bol rozšírený o tokenizer-based HTML sanitizér (\texttt{Port.HtmlParser}) implementujúci rekurzívny zostup s allowlist filtrovaním — čím sa adresuje regex obmedzenie identifikované v predchádzajúcej verzii. Vylepšený URL validátor zvláda obfuskačné vektory vrátane tab/null-byte injekcie a HTML entity-encoded začiatkov schém. Runtime testovacia sada 85+ XSS payloadov validuje sanitizér voči kategorizovaným útočným vektorom a porovnávacia evaluácia s DOMPurify demonštruje princíp viacvrstvovej obrany. Zostávajúce obmedzenia zahŕňajú absenciu plného dekódovania HTML entít v tokenizeri a neriešený vstupný vektor (JavaScript do Elm).
 
 
-\newpage{}\thispagestyle{empty}\medskip{}
 
 
-\newpage{}
-
-\newpage
-\thispagestyle{empty}
-\mbox{}
-\newpage
-
-\newpage
-\thispagestyle{empty}
-
-\newpage
-
-
-\thispagestyle{empty}
-\mbox{}
-\newpage
 

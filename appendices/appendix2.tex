@@ -100,46 +100,6 @@ elm-xss-protection/
                              stripToText()
 \end{verbatim}
 
-% ============================================================
-\section{Architektúra a tok dát}
-% ============================================================
-
-Nasledujúci diagram zachytáva kompletný tok dát od vstupu používateľa po vloženie do DOM na JavaScript strane:
-
-\begin{verbatim}
-  Používateľ napíše: <b>hello</b><script>alert(1)</script>
-         |
-         v
-  Main.elm: update handler vyberie politiku (napr. AllowSafeHtml)
-         |
-         v
-  Port.Middleware.sendString AllowSafeHtml inputString
-    |
-    +-- sanitize AllowSafeHtml inputString
-    |    |
-    |    +-- HtmlParser.sanitize inputString
-    |         |
-    |         +-- removeNullBytes
-    |         +-- tokenize  ->  [TOpen "b" [], TText "hello", TClose "b",
-    |         |                  TOpen "script" [], TText "alert(1)", TClose "script"]
-    |         +-- filterTokens  ->  [TOpen "b" [], TText "hello", TClose "b"]
-    |         |                     (script a jeho obsah sa dropol)
-    |         +-- renderTokens  ->  "<b>hello</b>"
-    |
-    +-- sendToJS { policy = "safe-html", data = "<b>hello</b>" }
-         |
----------+--------------------------------------------
-         |   PORT BOUNDARY
----------+--------------------------------------------
-         |
-         v
-  JavaScript: app.ports.sendToJS.subscribe(function(message) { ... })
-    |
-    +-- message.policy === "safe-html"
-    +-- DOMPurify.sanitize(message.data)  ->  "<b>hello</b>"  (2. pass)
-    +-- element.innerHTML = safeHtml
-\end{verbatim}
-
 \subsection*{Štyri bezpečnostné politiky}
 
 \begin{center}

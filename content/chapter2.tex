@@ -41,6 +41,13 @@ Elm komunikuje s JavaScriptom prostredníctvom \textit{portov} — typovaných k
 
 Táto explicitná absencia sanitizácie je dokumentovaná v oficiálnom Elm guide \parencite{elmguide2023html} a tvorí jadro problému, ktorý riešime.
 
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.95\textwidth]{assets/images/ports-architecture.png}
+ \caption{Vizualizácia architektúry portov}
+    \label{fig:port-architecture}
+\end{figure}
+
 \subsection*{Chýbajúce štandardné riešenie}
 
 Na rozdiel od situácie v JavaScriptových frameworkoch, kde existujú knižnice ako DOMPurify \parencite{heiderich2017dompurify} alebo štandardy ako Trusted Types \parencite{kotowicz2024trustedtypes}, v Elm ekosystéme neexistuje žiadny štandardný balík na sanitizáciu portovej komunikácie. Oficiálny Elm guide \parencite{elmguide2023html} portovú hranicu explicitne označuje ako priestor, kde zodpovednosť za bezpečnosť prechádza na vývojára, bez akejkoľvek vstavanej podpory. Absencia štandardného riešenia je o to závažnejšia, že smer odchádzajúcich dát (Elm $\rightarrow$ JS) nie je pokrytý žiadnym existujúcim nástrojom v ekosystéme a je primárnym predmetom nášho výskumu.

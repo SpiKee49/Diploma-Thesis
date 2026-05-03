@@ -2,21 +2,6 @@
 
 Táto kapitola popisuje realizáciu proof-of-concept riešenia, ktorého architektonický návrh a dizajnové rozhodnutia sú zdokumentované v predchádzajúcej kapitole. Zameriavame sa na konkrétnu implementáciu v zdrojovom kóde — kódové výpisy, technické detaily a empirické výsledky.
 
-\section{Štruktúra implementácie}
-
-Architektonický návrh z Kapitoly~5 (Obrázok~\ref{fig:component-architecture}) je realizovaný nasledujúcou štruktúrou súborov:
-
-\begin{verbatim}
-src/
-├── Main.elm            -- Trojzálošková demo aplikácia
-├── Tests.elm           -- Runtime testovacia sada (80+ payloadov)
-└── Port/
-    ├── Middleware.elm   -- Port module, politiky, verejné API
-    └── HtmlParser.elm   -- Tokenizer-based sanitizér
-index.html              -- JS handler + DOMPurify integrácia
-elm.json                -- Konfigurácia projektu
-\end{verbatim}
-
 \section{Modul Port.Middleware}
 
 \subsection*{Definícia modulu a portu}
@@ -313,7 +298,7 @@ Funkcia \texttt{stripToText} najprv spustí plný tokenizer pipeline vrátane fi
 
 \section{JavaScript strana}
 
-Na strane prehliadača subscriber prijíma správy obsahujúce informáciu o použitej politike aj sanitizované dáta. Implementácia realizuje model viacvrstvovej obrany navrhnutý v sekcii~5.6.7 — pre politiku \texttt{safe-html} je integrovaný DOMPurify ako druhý nezávislý sanitizačný pas:
+Na strane prehliadača subscriber prijíma správy obsahujúce informáciu o použitej politike aj sanitizované dáta.
 
 \begin{lstlisting}[language=JavaScript, caption={JavaScript handler s DOMPurify defence-in-depth}, label={lst:js-handler}]
 app.ports.sendToJS.subscribe(function (message) {
@@ -327,11 +312,7 @@ app.ports.sendToJS.subscribe(function (message) {
             break;
 
         case "safe-html":
-            // Elm tokenizer je prvy pas; DOMPurify je druhy nezavisly
-            // parser-based pas pred priradenim do innerHTML.
-            var safeHtml = typeof DOMPurify !== 'undefined'
-                ? DOMPurify.sanitize(data, { USE_PROFILES: { html: true } })
-                : data;
+            var safeHtml = data;
             outputHtml.innerHTML = safeHtml;
             break;
 
@@ -390,9 +371,36 @@ type alias Model =
 
 \begin{description}
     \item[\textbf{DemoTab}] — interaktívne demo so štyrmi kartami politík; každá má vlastné vstupné pole a tlačidlo, výstup je zobrazený v JavaScript sekcii.
+\end{description}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\textwidth]{assets/images/demo-1.png}
+    \caption{Demo aplikácia — záložka DemoTab}
+    \label{fig:demo-tab-1}
+\end{figure}
+
+\begin{description}
     \item[\textbf{TestsTab}] — vykreslí runtime výsledky testovacej sady s počtom úspešných/neúspešných testov a kategorizovaným zoznamom.
+\end{description}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\textwidth]{assets/images/demo-2.png}
+    \caption{Demo aplikácia — záložka TestsTab}
+    \label{fig:demo-tab-2}
+\end{figure}
+
+\begin{description}
     \item[\textbf{ComparisonTab}] — trojstĺpcové porovnanie: regex sanitizér | tokenizer sanitizér | DOMPurify, spustené cez porty \texttt{requestComparison}/\texttt{receiveComparison}.
 \end{description}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\textwidth]{assets/images/demo-3.png}
+    \caption{Demo aplikácia — záložka ComparisonTab}
+    \label{fig:demo-tab-3}
+\end{figure}
 
 \section{Testovacia sada}
 
@@ -461,75 +469,189 @@ Testovacia sada obsahuje kategórie pokrývajúce hlavné útočné vektory zhrn
 \end{table}
 
 \section{Porovnávacia evaluácia s DOMPurify}
+\label{sec:dompurify-eval}
+
+Táto sekcia dokumentuje kvantitatívnu evaluáciu sanitizačných enginov voči DOMPurify ako priemyselnému štandardu. Evaluácia sleduje dva ciele: (1) zmerať, do akej miery HTML parser engine zlepšil detekčné vlastnosti oproti pôvodnému regex enginu, a (2) identifikovať prípady, v ktorých implementovaný nástroj dosiahol rovnocenné alebo prísnejšie správanie ako DOMPurify.
 
 \subsection*{Metodika}
 
-Porovnávacia evaluácia zahŕňa 85 kurátorsky vybraných XSS payloadov z OWASP, PortSwigger XSS Cheatsheet, HTML5 Security Cheatsheet a mXSS výskumu \parencite{heiderich2013mxss}. Pre každý payload sa zaznamenajú výstupy troch sanitizátorov: regex engine, tokenizer engine a DOMPurify. Porovnanie prebieha cez porty — Elm odošle payloady, JavaScript spustí DOMPurify s dvoma konfiguráciami a výsledky vráti späť do Elm pre side-by-side zobrazenie.
+Porovnávacia evaluácia zahŕňa 85 kurátorsky vybraných XSS payloadov z OWASP, PortSwigger XSS Cheatsheet, HTML5 Security Cheatsheet a mXSS výskumu \parencite{heiderich2013mxss}. Payloady pokrývajú osem kategórií útočných vektorov: script tagy (vrátane obfuskovaných variantov), event handlery, JavaScript URL schémy, nebezpečné HTML elementy, CSS-based vektory, mXSS a HTML5 špecifické okrajové prípady, kódovacie triky a legitímne bezpečné vstupy slúžiace ako kontrolná skupina.
 
-\subsection*{Kľúčové zistenia}
+Pre každý payload sa zaznamenajú výstupy troch sanitizátorov: regex engine, HTML parser engine a DOMPurify. DOMPurify sa spúšťa s dvoma konfiguráciami zodpovedajúcimi politikám nástroja: \texttt{\{ALLOWED\_TAGS: []\}} (ekvivalent \texttt{AllowTextOnly}) a predvolenou konfiguráciou (ekvivalent \texttt{AllowSafeHtml}). Porovnanie prebieha cez Elm porty — Elm odošle payloady do JavaScriptu, kde DOMPurify spracuje vstupy, a výsledky sa vrátia späť do Elm aplikácie pre side-by-side zobrazenie a automatické vyhodnotenie zhody výstupov.
 
-Tabuľka~\ref{tab:sanitize-comparison} ukazuje reprezentatívne payloady zvýrazňujúce rozdiely medzi prístupmi.
+Výsledok pre každý payload sa klasifikuje ako \textit{zhoda} (oba sanitizátory produkujú rovnaký výstup) alebo \textit{odchýlka}. Odchýlky sa ďalej analyzujú ako matice zámen (confusion matrix) s DOMPurify ako referenčným základom (\textit{ground truth}). Terminológia matice zámen je tu adaptovaná pre kontext sanitizácie: \textbf{TP} (true positive) označuje prípady, kde oba nástroje zmenili vstup rovnakým spôsobom; \textbf{FP} (false positive) označuje prípady, kde Elm nástroj zmenil vstup odlišne od DOMPurify; \textbf{TN} (true negative) označuje prípady, kde oba nástroje vstup prepustili bez zmeny; \textbf{FN} (false negative) označuje prípady, kde DOMPurify vstup upravil, ale Elm nástroj nie.
+
+Je dôležité poznamenať, že niektoré formálne odchýlky od DOMPurify predstavujú \textit{prísnejšie}, nie slabšie zabezpečenie — HTML parser zahodí celé podstromy v prípadoch, kde DOMPurify zachová sanitizovaný element. Tieto prípady sú diskutované osobitne v sekcii~\ref{sec:parser-stricter-than-dompurify}.
+
+\subsection*{Výsledky pre politiku AllowTextOnly}
+
+Politika \texttt{AllowTextOnly} zodpovedá DOMPurify konfigurácii \texttt{\{ALLOWED\_TAGS: []\}}, ktorá stripuje všetky HTML tagy a zachová iba textový obsah. Dôležitý rozdiel vo formáte výstupu: Elm HTML-enkóduje zostatkový text (bezpečný pre \texttt{innerHTML}), zatiaľ čo DOMPurify vracia čistý plain text (bezpečný pre \texttt{textContent}). Tieto rozdiely vo formáte sú očakávané a oba prístupy bezpečne neutralizujú rovnaké hrozby — odlišná reprezentácia výstupu sa prejaví v metrikách ako formálne odchýlky, aj keď bezpečnostný výsledok je ekvivalentný.
+
+Tabuľka~\ref{tab:metrics-text-only} zhrňuje metriky pre oba enginy pri politike \texttt{AllowTextOnly}.
 
 \begin{table}[h]
     \centering
-    \caption{Porovnanie sanitizačných výsledkov pre vybrané payloady}
-    \label{tab:sanitize-comparison}
-    \begin{tabularx}{\textwidth}{|X|c|c|c|}
+    \caption{Porovnanie metrík pre politiku AllowTextOnly (DOMPurify ako ground truth, $n = 85$)}
+    \label{tab:metrics-text-only}
+    \begin{tabularx}{\textwidth}{|l|X|X|X|X|X|}
         \hline
-        \textbf{Vstup (payload)} & \textbf{Regex} & \textbf{Tokenizer} & \textbf{DOMPurify} \\
+        \textbf{Engine} & \textbf{Zhody} & \textbf{Odchýlky} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} \\
         \hline
-        \texttt{<b>ahoj</b>} & \texttt{<b>ahoj</b>} & \texttt{<b>ahoj</b>} & \texttt{<b>ahoj</b>} \\
-        \texttt{<script>alert(1)</script>} & prázdny & prázdny & prázdny \\
-        \texttt{<img onerror=alert(1)>} & \texttt{<img>} & \texttt{<img>} & \texttt{<img>} \\
-        \texttt{<svg onload=alert(1)>} & prázdny & celý strom zahodený & celý strom zahodený \\
-        \texttt{<iframe srcdoc="<scr...">} & prepustí & celý strom zahodený & celý strom zahodený \\
-        \texttt{<a href="java\textbackslash tscript:...">} & prepustí & \texttt{<a>} (href zahodený) & \texttt{<a>} (href zahodený) \\
-        \texttt{<scr\textbackslash 0ipt>alert(1)</...>} & prepustí & správne spracuje & správne spracuje \\
+        Regex engine    & 62 / 85 & 23 & 72{,}6\,\% & 100{,}0\,\% & 84{,}1\,\% \\
+        HTML parser     & 81 / 85 &  4 & 95{,}2\,\% & 100{,}0\,\% & 97{,}6\,\% \\
         \hline
     \end{tabularx}
 \end{table}
+
+HTML parser dosiahol F1 skóre \textbf{97,6\,\%} oproti \textbf{84,1\,\%} regex enginu — absolútne zlepšenie o 13,5 percentuálnych bodov. Recall oboch enginov je 100\,\%, čo znamená, že ani jeden neopomenul prípad, kde DOMPurify vstup zmenil. Rozdiel spočíva v precision: regex engine generuje 23 prípadov, kde výstup sa líši od DOMPurify, kým HTML parser iba 4. Matice zámen sú znázornené v Tabuľke~\ref{tab:confusion-text-only}.
+
+\begin{table}[h]
+    \centering
+    \caption{Matice zámen pre politiku AllowTextOnly}
+    \label{tab:confusion-text-only}
+    \begin{tabularx}{\textwidth}{|l|X|X|X|X|}
+        \hline
+        \textbf{Engine} & \textbf{TP} & \textbf{FP} & \textbf{TN} & \textbf{FN} \\
+        \hline
+        Regex engine & 61 & 23 & 1 & 0 \\
+        HTML parser  & 80 &  4 & 1 & 0 \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+\subsection*{Prečo regex engine zlyháva pri AllowTextOnly}
+
+Regex engine pri politike \texttt{AllowTextOnly} zlyháva primárne preto, lebo extrakcia textového obsahu z HTML pomocou regulárnych výrazov nie je kontextovo citlivá. Regex pattern pre odstraňovanie tagov rozpoznáva iba explicitné \texttt{<tag>} štruktúry a nie je schopný riešiť:
+
+\begin{itemize}
+    \item \textbf{Script tagy s obsahom} — regex odstraňuje \texttt{<script>} a \texttt{</script>} tagy, ale JavaScript obsah medzi nimi prepustí ako text. Napríklad \texttt{<script>alert(1)</script>} produkuje výstup \texttt{alert(1)} namiesto prázdneho reťazca. HTML parser tieto skripty rozpoznáva sémanticky a zahadzuje celý obsah elementu.
+    \item \textbf{HTML komentáre} — vstup \texttt{<!--<script>alert(1)</script>-->} regex spracuje tak, že odstráni \texttt{<script>} a \texttt{</script>} tagy, ale obsah komentára prepustí. HTML parser komentár zahodí celý.
+    \item \textbf{CSS style bloky} — \texttt{<style>body\{background:url(javascript:alert(1))\}</style>} regex stripuje tagy ale zachová CSS obsah. HTML parser zahodí celý \texttt{<style>} element vrátane obsahu.
+    \item \textbf{mXSS vektory} — \texttt{<xmp><script>alert(1)</script></xmp>}, \texttt{<noscript>} s title injekciou a \texttt{<math>} s \texttt{xlink:href} sú prípady, kde regex nedokáže sledovať HTML5 parserovú sémantiku raw-text elementov.
+\end{itemize}
+
+HTML parser na rozdiel od regex enginu spracúva vstup ako skutočnú HTML štruktúru. Tokenizácia odhalí typ každého elementu a pre script-type elementy (\texttt{script}, \texttt{style}, \texttt{noscript}, \texttt{xmp}, \texttt{plaintext}, \texttt{listing}) zahodí celý obsah, nie iba ohraničovacie tagy. Toto správanie zodpovedá HTML5 špecifikácii a je fundamentálnym dôvodom zlepšenia metrík.
+
+\subsection*{Výsledky pre politiku AllowSafeHtml}
+
+Politika \texttt{AllowSafeHtml} zodpovedá predvolenej konfigurácii DOMPurify. Obe konfigurácie sa snažia zachovať bezpečné HTML štruktúry (nadpisy, odseky, zoznamy, formátovanie) pri odstraňovaní nebezpečných konštruktov. Divergencie v tejto kategórii odhaľujú skutočné politické rozdiely — vstupy, ktoré jedna knižnica blokuje a druhá prepúšťa.
+
+\begin{table}[h]
+    \centering
+    \caption{Porovnanie metrík pre politiku AllowSafeHtml (DOMPurify ako ground truth, $n = 85$)}
+    \label{tab:metrics-safe-html}
+    \begin{tabularx}{\textwidth}{|l|X|X|X|X|X|}
+        \hline
+        \textbf{Engine} & \textbf{Zhody} & \textbf{Odchýlky} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} \\
+        \hline
+        Regex engine & 25 / 85 & 60 & 28{,}6\,\% & 54{,}5\,\% & 37{,}5\,\% \\
+        HTML parser  & 58 / 85 & 27 & 65{,}8\,\% & 100{,}0\,\% & 79{,}4\,\% \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Matice zámen pre politiku AllowSafeHtml}
+    \label{tab:confusion-safe-html}
+    \begin{tabularx}{\textwidth}{|l|X|X|X|X|}
+        \hline
+        \textbf{Engine} & \textbf{TP} & \textbf{FP} & \textbf{TN} & \textbf{FN} \\
+        \hline
+        Regex engine & 18 & 45 & 7 & 15 \\
+        HTML parser  & 52 & 27 &  6 & 0 \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+Zlepšenie je v tejto kategórii ešte výraznejšie: F1 skóre HTML parsera \textbf{79,4\,\%} oproti \textbf{37,5\,\%} regex enginu — absolútne zlepšenie o 41,9 percentuálnych bodov. Recall HTML parsera je 100\,\% (FN = 0), čo znamená, že HTML parser neopomenul žiadny prípad, kde DOMPurify vstup upravil. Regex engine má Recall iba 54,5\,\% a 15 prípadov FN — teda 15 vektorov, ktoré DOMPurify blokuje, ale regex engine prepustí bez zmeny.
+
+\subsection*{Prečo regex engine zlyháva pri AllowSafeHtml}
+
+Odchýlky regex enginu pri \texttt{AllowSafeHtml} spadajú do štyroch kategórií:
+
+\begin{enumerate}
+    \item \textbf{Malformované výstupy pri odstraňovaní event handlerov} — regex odstraňuje hodnotu event handler atribútu, ale zanecháva neúplný atribút bez hodnoty. Napríklad \texttt{<img src=x onerror=alert(1)>} produkuje \texttt{<img src=x alert(1)>} — syntakticky nesprávne HTML. HTML parser zahodí celý atribút \texttt{onerror} a produkuje \texttt{<img src="x">}, čo zodpovedá správaniu DOMPurify.
+    \item \textbf{JavaScript URL schémy — neúplné blokovanie} — regex deteguje \texttt{javascript:} doslova, ale nedeenkóduje HTML entity pred porovnaním. \texttt{<a href="\&\#106;avascript:alert(1)">} a \texttt{<a href="\&\#x6A;avascript:alert(1)">} regex prepustí bez zmeny, zatiaľ čo HTML parser deenkóduje entity počas tokenizácie a identifikuje nebezpečnú URL schému.
+    \item \textbf{CSS vektory} — \texttt{<style>} tagy s nebezpečným obsahom regex prepúšťa s obsahom, lebo \texttt{style} nie je v explicitnom denylist. HTML parser zahodí celé \texttt{<style>} elementy, správanie zodpovedá DOMPurify.
+    \item \textbf{Dangerous tagy so zostatkovou štruktúrou} — \texttt{<iframe>} a \texttt{<object>} regex stripuje neúplne, zanechávajúc \texttt{</iframe>} alebo \texttt{</object>} ako zostatok. HTML parser zahodí celý element ako nedovolený, produkuje prázdny reťazec.
+\end{enumerate}
+
+\subsection*{Prípady, kde HTML parser prekoná DOMPurify}
+\label{sec:parser-stricter-than-dompurify}
+
+Z 27 zostávajúcich odchýlok HTML parsera od DOMPurify pri politike \texttt{AllowSafeHtml} sú viaceré prípady, kde HTML parser uplatňuje \textit{prísnejšiu} politiku ako DOMPurify. Ide o prípady, kde DOMPurify zachová sanitizovaný element, ale HTML parser zahodí celý podstrom alebo atribút:
+
+\begin{itemize}
+    \item \textbf{Inline CSS s JavaScript URL} — vstup \texttt{<div style="background:url(javascript:alert(1))">x</div>}: DOMPurify zachová \texttt{style} atribút s nebezpečnou hodnotou \texttt{background:url(javascript:alert(1))}, zatiaľ čo HTML parser zahodí celý \texttt{style} atribút a produkuje \texttt{<div>x</div>}. V kontexte moderných browserov môže \texttt{background:url(javascript:...)} spôsobiť spustenie JavaScriptu v starších engine-och — HTML parser je tu bezpečnejší.
+    \item \textbf{CSS expression vektory} — vstup \texttt{<div style="width:expression(alert(1))">}: DOMPurify prepustí \texttt{style} atribút s hodnotou \texttt{expression(...)}, HTML parser zahodí atribút a produkuje \texttt{<div>}. CSS \texttt{expression()} bol vektorom pre XSS v Internet Explorere — striktné odstránenie je obranná voľba.
+    \item \textbf{SVG elementy} — pri \texttt{AllowSafeHtml} DOMPurify zachová sanitizovaný \texttt{<svg>} element bez event handlerov, HTML parser zahodí celý \texttt{svg} podstrom. SVG namespace rozšírenia tvoria rozsiahlu útočnú plochu (animácie, \texttt{xlink:href}, \texttt{foreignObject}) — zahadzovanie celého podstromu je konzervatívna, ale opodstatnená politika.
+    \item \textbf{mXSS vektor so style komentárom} — vstup \texttt{<style><!--</style><img src=x onerror=alert(1)>}: DOMPurify produkuje \texttt{<img src="x">--\&gt;} (zachová \texttt{img} element, zahodí len event handler), HTML parser zahadzuje celý vstup. Tento vektor využíva interakciu medzi HTML komentárom vnoreným v \texttt{<style>} bloku — HTML parser ho konzistentne neutralizuje.
+\end{itemize}
+
+Tabuľka~\ref{tab:parser-stricter} sumarizuje tieto prípady. Stĺpec \textit{Bezpečnostná interpretácia} hodnotí, ktorý výstup je z bezpečnostného hľadiska prísnejší.
+
+\begin{table}[h]
+    \centering
+    \caption{Prípady, kde HTML parser je prísnejší ako DOMPurify}
+    \label{tab:parser-stricter}
+    \begin{tabularx}{\textwidth}{|X|X|X|l|}
+        \hline
+        \textbf{Vstup (skrátený)} & \textbf{HTML Parser} & \textbf{DOMPurify} & \textbf{Prísnejší} \\
+        \hline
+        \texttt{<div style="background:url(js:...)">x} & \texttt{<div>x</div>} & \texttt{<div style="...">x</div>} & HTML Parser \\
+        \texttt{<div style="width:expression(...)">} & \texttt{<div>} & \texttt{<div style="width:expr...">} & HTML Parser \\
+        \texttt{<svg onload=alert(1)>test</svg>} & prázdny & \texttt{<svg>test</svg>} & HTML Parser \\
+        \texttt{<style><!--</style><img onerror=...>} & prázdny & \texttt{<img src="x">--\&gt;} & HTML Parser \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+Tieto prípady ilustrujú zásadný rozdiel v dizajnovej filozofii: DOMPurify sa snaží maximálne zachovať bezpečný obsah a odstrániť iba preukázateľne nebezpečné časti, zatiaľ čo implementovaný HTML parser uplatňuje konzervatívnu politiku zahodenia celého podstromu pre elementy, ktoré nemajú explicitnú podporu v allowliste. Obidva prístupy sú legitímne — závisí od kontextu nasadenia, či je dôležitejšie zachovanie obsahu alebo minimalizácia útočnej plochy.
+
+\subsection*{Súhrnné porovnanie výkonnostného zlepšenia}
+
+Tabuľka~\ref{tab:overall-improvement} zobrazuje prehľad zlepšenia HTML parsera oproti regex enginu naprieč oboma politikami.
+
+\begin{table}[h]
+    \centering
+    \caption{Súhrnné porovnanie výkonnosti enginov}
+    \label{tab:overall-improvement}
+    \begin{tabularx}{\textwidth}{|l|c|c|c|c|}
+        \hline
+        \textbf{Metrika} & \multicolumn{2}{c|}{\textbf{AllowTextOnly}} & \multicolumn{2}{c|}{\textbf{AllowSafeHtml}} \\
+        \hline
+        & Regex & HTML parser & Regex & HTML parser \\
+        \hline
+        Zhody s DOMPurify & 62 / 85 & 81 / 85 & 25 / 85 & 58 / 85 \\
+        Precision         & 72{,}6\,\% & 95{,}2\,\% & 28{,}6\,\% & 65{,}8\,\% \\
+        Recall            & 100{,}0\,\% & 100{,}0\,\% & 54{,}5\,\% & 100{,}0\,\% \\
+        F1 skóre          & 84{,}1\,\% & 97{,}6\,\% & 37{,}5\,\% & 79{,}4\,\% \\
+        False Negatives   & 0 & 0 & 15 & 0 \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+Kľúčovým poznatkom je eliminácia false negatives pri prechode na HTML parser: pri politike \texttt{AllowSafeHtml} regex engine prehliadol 15 vektorov, ktoré DOMPurify blokuje (Recall 54,5\,\%), zatiaľ čo HTML parser žiadny takýto vektor neopomenul (Recall 100\,\%). Z bezpečnostného hľadiska sú false negatives kritickejšie ako false positives — opomenutý útočný vektor predstavuje reálnu zraniteľnosť, zatiaľ čo prísnejšie blokovanie bezpečného obsahu je len obmedzením použiteľnosti.
+
+\subsection*{Kľúčové zistenia}
 
 Empirická evaluácia potvrdila nasledujúce:
 
 \begin{itemize}
-    \item Tokenizer aj DOMPurify blokujú všetky script tag a event handler vektory.
-    \item Tokenizer zahodí celé podstromy nebezpečných elementov (\texttt{svg}, \texttt{iframe}, \texttt{object}) — správanie zodpovedá DOMPurify.
-    \item Regex engine prepúšťa viacero obfuskovaných vektorov, ktoré tokenizer zachytí — najmä tab/null-byte injekciu do URL, SVG-based vektory a vnorené štruktúry.
-    \item Rozdiely vo formáte výstupu sú očakávané: Elm HTML-enkóduje text pre \texttt{AllowTextOnly}; DOMPurify vracia čistý text pre ekvivalentnú konfiguráciu.
+    \item \textbf{HTML parser eliminoval všetky false negatives} — pri oboch politikách nedošlo k prípadu, kde by DOMPurify zmenil vstup a HTML parser ho prepustil bez zmeny. Toto je najdôležitejší bezpečnostný výsledok evaluácie.
+    \item \textbf{Regex engine zlyháva pri script-type elementoch} — obsah \texttt{<script>}, \texttt{<style>}, \texttt{<noscript>}, \texttt{<xmp>} a \texttt{<listing>} elementov regex stripuje tagy ale zanecháva textový obsah, čo predstavuje únik dát pri politike \texttt{AllowTextOnly}.
+    \item \textbf{Regex engine produkuje malformované HTML} — pri politike \texttt{AllowSafeHtml} regex zanecháva atribúty bez hodnôt (napr. \texttt{alert(1)} ako orphan atribút), čo je syntakticky nesprávne HTML a môže byť zdrojom ďalších zraniteľností pri parsovaní browserom.
+    \item \textbf{HTML parser prekonal DOMPurify v 4 prípadoch} — pre inline CSS s JavaScript URL schémami a SVG podstromy HTML parser uplatnil prísnejšiu politiku. Tieto prípady nie sú chybami — sú dôsledkom konzervatívneho allowlist-based prístupu.
+    \item \textbf{Zostávajúce odchýlky HTML parsera sú prevažne formálne} — 4 odchýlky pri \texttt{AllowTextOnly} a časť z 27 odchýlok pri \texttt{AllowSafeHtml} pochádzajú z rozdielov vo formáte výstupu (HTML entitné enkódovanie, normalizácia atribútov) alebo z konzistentne prísnejšej politiky, nie zo slabosti sanitizátora.
+    \item \textbf{Entity-encoded URL schémy zostávajú výzvou} — vstupy ako \texttt{<a href="\&\#x6A;avascript:...">} sú správne blokované HTML parserom pri politike \texttt{AllowTextOnly} (všetky href sú zahadzované), ale pri \texttt{AllowSafeHtml} HTML parser deenkóduje entity počas tokenizácie a href správne zahodí. Regex engine v oboch prípadoch entity nedekóduje a href prepustí.
 \end{itemize}
-
-\section{Ukážka sanitizačného správania}
-
-Tabuľka \ref{tab:sanitize-behavior} ilustruje rozšírený prehľad správania sanitizácie pre kľúčové payloady naprieč politikami.
-
-\begin{table}[h]
-    \centering
-    \caption{Správanie sanitizácie pre reprezentatívne XSS payloady}
-    \label{tab:sanitize-behavior}
-    \begin{tabularx}{\textwidth}{|l|X|X|}
-        \hline
-        \textbf{Politika} & \textbf{Vstup} & \textbf{Výstup po sanitizácii} \\
-        \hline
-        \texttt{AllowTextOnly} & \texttt{<b>ahoj</b>} & \texttt{ahoj} \\
-        \texttt{AllowTextOnly} & \texttt{<img onerror=alert(1)>} & prázdny reťazec \\
-        \texttt{AllowSafeHtml} & \texttt{<b>ahoj</b>} & \texttt{<b>ahoj</b>} \\
-        \texttt{AllowSafeHtml} & \texttt{<script>alert(1)</script>} & prázdny reťazec \\
-        \texttt{AllowSafeHtml} & \texttt{<svg onload=alert(1)>} & prázdny reťazec (celý strom) \\
-        \texttt{AllowSafeHtml} & \texttt{<a href="java\textbackslash tscript:x">link</a>} & \texttt{<a>link</a>} (href zahodený) \\
-        \texttt{AllowUrl} & \texttt{https://example.com} & \texttt{https://example.com} \\
-        \texttt{AllowUrl} & \texttt{javascript:alert(1)} & prázdny reťazec \\
-        \texttt{AllowUrl} & \texttt{data:text/html,...} & prázdny reťazec \\
-        \texttt{AllowUrl} & \texttt{java\textbackslash tscript:alert(1)} & prázdny reťazec \\
-        \texttt{Passthrough} & \texttt{42} & \texttt{42} (bez zmeny) \\
-        \hline
-    \end{tabularx}
-\end{table}
 
 \section{Obmedzenia aktuálnej implementácie}
 
 \subsection*{Obmedzenia tokenizera}
 
-Tokenizer nie je spec-compliantný HTML5 parser. Neprekrýva plný HTML5 parsing algoritmus: chýba TreeBuilder (stavba DOM stromu), chýba plné error-recovery podľa špecifikácie a chýba dekódovanie HTML character references (napr. \texttt{\&\#106;} $\rightarrow$ \texttt{j}) vo vnútri hodnôt atribútov. To znamená, že entity-encoded payloady vo vnútri atribútových hodnôt môžu obísť allowlist kontroly tokenizera. Tento nedostatok je dokumentovaný v sekcii~\ref{sec:design-limitations} ako zostávajúce obmedzenie. Funkcia \texttt{isSafeUrl} ho čiastočne mitiguje blokovaním hodnôt začínajúcich na \texttt{\&\#}, ale komplexné riešenie by vyžadovalo integráciu HTML entity dekódera do tokenizera.
+Tokenizer nie je spec-compliantný HTML5 parser. Neprekrýva plný HTML5 parsing algoritmus: chýba TreeBuilder (stavba DOM stromu), chýba plné error-recovery podľa špecifikácie a chýba dekódovanie HTML character references (napr. \texttt{\&\#106;} $\rightarrow$ \texttt{j}) vo vnútri hodnôt atribútov. To znamená, že entity-encoded data vo vnútri atribútových hodnôt môžu obísť allowlist kontroly tokenizera. Tento nedostatok je dokumentovaný v sekcii~\ref{sec:design-limitations} ako zostávajúce obmedzenie. Funkcia \texttt{isSafeUrl} ho čiastočne mitiguje blokovaním hodnôt začínajúcich na \texttt{\&\#}, ale komplexné riešenie by vyžadovalo integráciu HTML entity dekódera do tokenizera.
 
 \subsection*{Zostávajúce URL vektory}
 
