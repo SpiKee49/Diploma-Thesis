@@ -1,4 +1,4 @@
-\chapter{Implementácia POC — Policy-based Port Middleware}
+\chapter{Implementácia POC — Policy-based Port Middleware\label{implementation}}
 
 Táto kapitola popisuje realizáciu proof-of-concept riešenia, ktorého architektonický návrh a dizajnové rozhodnutia sú zdokumentované v predchádzajúcej kapitole. Zameriavame sa na konkrétnu implementáciu v zdrojovom kóde — kódové výpisy, technické detaily a empirické výsledky.
 
@@ -84,7 +84,7 @@ sanitize policy rawString =
             rawString
 \end{lstlisting}
 
-Funkcia \texttt{sanitize} deleguje na \texttt{Port.HtmlParser} podľa mapovania politík znázorneného na Obrázku~\ref{fig:policy-mapping}. Funkcia je exponovaná v module signature, čo umožňuje priame volanie z testovacej sady bez nutnosti prechádzať cez porty.
+Funkcia \texttt{sanitize} deleguje na \texttt{Port.HtmlParser} podľa mapovania politík znázorneného na Obrázku~\ref{fig:policy-mapping}. Funkcia je exponovaná v module signature, čo umožňuje priame volanie z testovacej sady bez nutnosti prechádzať cez porty. Oddelenie \texttt{send} a \texttt{sanitize} je zámerné: \texttt{send} zabalí ľubovoľný \texttt{Value} do portovej správy bez sanitizácie (vhodné pre nestring dáta), zatiaľ čo \texttt{sanitize} je čistá funkcia bez vedľajších efektov — testovateľná izolovane a bez Elm runtime.
 
 \subsection*{Regex engine ako baseline}
 
@@ -102,34 +102,22 @@ Táto sekcia popisuje implementáciu sanitizačného enginu, ktorého návrh —
 
 \subsection*{Allowlisty}
 
-Implementácia allowlistov realizuje kategorizáciu elementov z Tabuľky~\ref{tab:element-categorization}:
+Implementácia allowlistov realizuje kategorizáciu elementov z Tabuľky~\ref{tab:element-categorization}. Množina \texttt{safeElements} obsahuje 46 štandardných HTML elementov určených pre formátovanie textu, štruktúru dokumentu a tabuľky — teda elementy bez vlastného skriptovacieho kontextu. Množina \texttt{rawTextElements} zahŕňa elementy, ktorých obsah HTML parser prehliadača nespracúva ako bežné HTML (podľa HTML5 špecifikácie majú vlastný tokenizačný kontext) — preto sa zahodí celý podstrom vrátane textového obsahu. Atribúty \texttt{on*} (event handlery) sú zámerné vynechané z oboch allowlistov; neexistuje bezpečný event handler v kontexte prijatého externého vstupu.
 
-\begin{lstlisting}[language=Elm, caption={Port.HtmlParser — allowlisty elementov a atribútov}, label={lst:htmlparser-allowlists}]
+\begin{lstlisting}[language=Elm, caption={Port.HtmlParser — štruktúra allowlistov}, label={lst:htmlparser-allowlists}]
 safeElements : Set String
 safeElements =
     Set.fromList
-        [ "a", "abbr", "b", "bdi", "bdo", "blockquote", "br"
-        , "caption", "cite", "code", "col", "colgroup"
-        , "dd", "del", "dfn", "div", "dl", "dt"
-        , "em", "figcaption", "figure"
-        , "h1", "h2", "h3", "h4", "h5", "h6", "hr"
-        , "i", "img", "ins", "kbd", "li", "mark"
-        , "ol", "p", "pre", "q"
-        , "rp", "rt", "ruby"
-        , "s", "samp", "small", "span", "strong", "sub", "sup"
-        , "table", "tbody", "td", "tfoot", "th", "thead", "time", "tr"
-        , "u", "ul", "var", "wbr"
+        [ "a", "abbr", "b", "blockquote", "br", "code", "div"
+        {- ... 39 dalších elementov podla Tabulky~\ref{tab:element-categorization} -}
         ]
 
 safeGlobalAttrs : Set String
 safeGlobalAttrs =
     Set.fromList
-        [ "class", "id", "lang", "dir", "title"
-        , "role"
+        [ "class", "id", "lang", "dir", "title", "role"
         , "aria-label", "aria-describedby", "aria-hidden", "aria-live"
-        , "alt", "width", "height"
-        , "colspan", "rowspan", "scope"
-        , "datetime", "cite", "reversed", "start"
+        {- ... semanticke a tabulkove atributy; on* handlery su zamerně vynechane -}
         ]
 
 urlAttrs : Set String
@@ -230,6 +218,8 @@ filterHelp tokens skipDepth skipTag acc =
                             filterHelp rest 0 "" acc
 \end{lstlisting}
 
+Skip-mode používa celočíselný počítadlo \texttt{skipDepth} namiesto jednoduchého booleanu, pretože HTML umožňuje vnorenie rovnakých elementov — napríklad \texttt{<svg><svg>...</svg></svg>} by bool-based prístup predčasne ukončil skip pri prvom \texttt{</svg>}. Counter správne sleduje hĺbku: každý otváracie tag \texttt{skipTag} ho zvýši, každý zatvárací zníži; skip sa deaktivuje až keď dosiahne nulu. Elementy, ktoré nie sú ani v \texttt{rawTextElements} ani v \texttt{safeElements} (napr. \texttt{<marquee>}, \texttt{<blink>}), sú ticho zahodené — samotný tag aj atribúty — bez vstupu do skip-modu. Renderer rekonštruuje výsledný HTML reťazec namiesto Elm \texttt{Html} typu, pretože porty prenášajú iba JSON-serializovateľné hodnoty.
+
 Filtrovanie atribútov realizuje trojúrovňový model navrhnutý v sekcii~5.6.5:
 
 \begin{lstlisting}[language=Elm, caption={Port.HtmlParser — filterAttr}, label={lst:htmlparser-filter-attr}]
@@ -273,7 +263,9 @@ isSafeUrl url =
 
 \subsection*{Extrakcia textu a HTML kódovanie}
 
-\begin{lstlisting}[language=Elm, caption={Port.HtmlParser — stripToText a htmlEncode}, label={lst:htmlparser-strip}]
+Funkcia \texttt{stripToText} spúšťa plný tokenizer pipeline — nie priamy regex strip — pretože iba tak sa zahodí aj textový obsah vnútri \texttt{rawTextElements} (napr. obsah \texttt{<script>alert(1)</script>} by inak prešiel ako text). Po filtrácii extrahuje iba \texttt{TText} uzly a výsledok HTML-enkóduje nahradením piatich kritických znakov (\texttt{\&}, \texttt{<}, \texttt{>}, \texttt{"}, \texttt{'}) za bezpečné entity.
+
+\begin{lstlisting}[language=Elm, caption={Port.HtmlParser — stripToText}, label={lst:htmlparser-strip}]
 stripToText : String -> String
 stripToText input =
     input
@@ -283,24 +275,15 @@ stripToText input =
         |> List.filterMap extractText
         |> String.concat
         |> htmlEncode
-
-htmlEncode : String -> String
-htmlEncode s =
-    s
-        |> String.replace "&" "&amp;"
-        |> String.replace "<" "&lt;"
-        |> String.replace ">" "&gt;"
-        |> String.replace "\"" "&quot;"
-        |> String.replace "'" "&#x27;"
 \end{lstlisting}
 
-Funkcia \texttt{stripToText} najprv spustí plný tokenizer pipeline vrátane filter fázy (čo zahodí textový obsah vnútri \texttt{rawTextElements}), potom extrahuje iba \texttt{TText} uzly a výsledný text HTML-enkóduje. Používa ju politika \texttt{AllowTextOnly}.
+Politika \texttt{AllowTextOnly} teda garantuje, že výstup neobsahuje žiadne HTML konštrukcie — iba plain text bezpečný pre \texttt{textContent} alebo ďalšie spracovanie.
 
 \section{JavaScript strana}
 
 Na strane prehliadača subscriber prijíma správy obsahujúce informáciu o použitej politike aj sanitizované dáta.
 
-\begin{lstlisting}[language=JavaScript, caption={JavaScript handler s DOMPurify defence-in-depth}, label={lst:js-handler}]
+\begin{lstlisting}[language=JavaScript, caption={JavaScript handler}, label={lst:js-handler}]
 app.ports.sendToJS.subscribe(function (message) {
     var policy = message.policy;
     var data   = message.data;
@@ -346,28 +329,17 @@ app.ports.requestComparison.subscribe(function (payloads) {
 });
 \end{lstlisting}
 
+Policy switch na strane JavaScriptu je nevyhnutný, pretože spôsob vykreslenia závisí od politiky: \texttt{text-only} používa \texttt{textContent} (prehliadač HTML nikdy nevyhodnotí), \texttt{safe-html} používa \texttt{innerHTML} (sanitizované HTML sa vykreslí ako markup), \texttt{url} nastavuje atribút \texttt{href} až po validácii. Porty sú navrhnuté ako dvojica \texttt{sanitizeRequest}/\texttt{sanitizeResponse} — Elm posiela požiadavku, JavaScript odpovie — čo umožňuje asynchrónne rozšírenie bez zmeny Elm architektúry.
+
+Použitie \texttt{innerHTML} v prípade \texttt{safe-html} je zámerné: testuje reálny útočný vektor, nie ho obchádza — práve do \texttt{innerHTML} smerujú typické XSS útoky, a práve tu musí sanitizácia obstáť. Porty \texttt{requestComparison}/\texttt{receiveComparison} slúžia výlučne na empirické porovnanie výstupov v demo aplikácii a nie sú súčasťou bezpečnostného riešenia.
+
 \section{Demo aplikácia}
 
 Demo aplikácia demonštruje všetky politiky v trojzáložkovej architektúre.
 
 \subsection*{Trojzálošková architektúra}
 
-\begin{lstlisting}[language=Elm, caption={Demo aplikácia — Tab typ a rozšírený Model}, label={lst:demo-model}]
-type Tab
-    = DemoTab
-    | TestsTab
-    | ComparisonTab
-
-type alias Model =
-    { plainText          : String
-    , richText           : String
-    , url                : String
-    , passthroughText    : String
-    , activeTab          : Tab
-    , comparisonResults  : List ComparisonResult
-    , comparisonPending  : Bool
-    }
-\end{lstlisting}
+Aplikácia je organizovaná do troch záložiek reprezentovaných algebraickým typom \texttt{Tab} (\texttt{DemoTab}, \texttt{TestsTab}, \texttt{ComparisonTab}). \texttt{Model} uchováva vstupné hodnoty pre každú politiku ako samostatné polia, čím každá karta politiky pracuje s vlastným stavom. Záložky sú zobrazené na Obrázkoch~\ref{fig:demo-tab-1}--\ref{fig:demo-tab-3}.
 
 \begin{description}
     \item[\textbf{DemoTab}] — interaktívne demo so štyrmi kartami politík; každá má vlastné vstupné pole a tlačidlo, výstup je zobrazený v JavaScript sekcii.
@@ -583,8 +555,8 @@ Odchýlky regex enginu pri \texttt{AllowSafeHtml} spadajú do štyroch kategóri
 Z 27 zostávajúcich odchýlok HTML parsera od DOMPurify pri politike \texttt{AllowSafeHtml} sú viaceré prípady, kde HTML parser uplatňuje \textit{prísnejšiu} politiku ako DOMPurify. Ide o prípady, kde DOMPurify zachová sanitizovaný element, ale HTML parser zahodí celý podstrom alebo atribút:
 
 \begin{itemize}
-    \item \textbf{Inline CSS s JavaScript URL} — vstup \texttt{<div style="background:url(javascript:alert(1))">x</div>}: DOMPurify zachová \texttt{style} atribút s nebezpečnou hodnotou \texttt{background:url(javascript:alert(1))}, zatiaľ čo HTML parser zahodí celý \texttt{style} atribút a produkuje \texttt{<div>x</div>}. V kontexte moderných browserov môže \texttt{background:url(javascript:...)} spôsobiť spustenie JavaScriptu v starších engine-och — HTML parser je tu bezpečnejší.
-    \item \textbf{CSS expression vektory} — vstup \texttt{<div style="width:expression(alert(1))">}: DOMPurify prepustí \texttt{style} atribút s hodnotou \texttt{expression(...)}, HTML parser zahodí atribút a produkuje \texttt{<div>}. CSS \texttt{expression()} bol vektorom pre XSS v Internet Explorere — striktné odstránenie je obranná voľba.
+    \item \textbf{Inline CSS s JavaScript URL} — vstu \\ \texttt{<div style="background:url(javascript:alert(1))">x</div>}: DOMPurify zachová \texttt{style} atribút s nebezpečnou hodnotou \\ \texttt{background:url(javascript:alert(1))}, zatiaľ čo HTML parser zahodí celý \texttt{style} atribút a produkuje \texttt{<div>x</div>}. V kontexte moderných browserov môže \texttt{background:url(javascript:...)} spôsobiť spustenie JavaScriptu v starších engine-och — HTML parser je tu bezpečnejší.
+    \item \textbf{CSS expression vektory} — vstup \\ \texttt{<div style="width:expression(alert(1))">}: DOMPurify prepustí \texttt{style} atribút s hodnotou \texttt{expression(...)}, HTML parser zahodí atribút a produkuje \texttt{<div>}. CSS \texttt{expression()} bol vektorom pre XSS v Internet Explorere — striktné odstránenie je obranná voľba.
     \item \textbf{SVG elementy} — pri \texttt{AllowSafeHtml} DOMPurify zachová sanitizovaný \texttt{<svg>} element bez event handlerov, HTML parser zahodí celý \texttt{svg} podstrom. SVG namespace rozšírenia tvoria rozsiahlu útočnú plochu (animácie, \texttt{xlink:href}, \texttt{foreignObject}) — zahadzovanie celého podstromu je konzervatívna, ale opodstatnená politika.
     \item \textbf{mXSS vektor so style komentárom} — vstup \texttt{<style><!--</style><img src=x onerror=alert(1)>}: DOMPurify produkuje \texttt{<img src="x">--\&gt;} (zachová \texttt{img} element, zahodí len event handler), HTML parser zahadzuje celý vstup. Tento vektor využíva interakciu medzi HTML komentárom vnoreným v \texttt{<style>} bloku — HTML parser ho konzistentne neutralizuje.
 \end{itemize}
@@ -595,7 +567,7 @@ Tabuľka~\ref{tab:parser-stricter} sumarizuje tieto prípady. Stĺpec \textit{Be
     \centering
     \caption{Prípady, kde HTML parser je prísnejší ako DOMPurify}
     \label{tab:parser-stricter}
-    \begin{tabularx}{\textwidth}{|X|X|X|l|}
+    \begin{tabularx}{\textwidth}{|X|c|X|l|}
         \hline
         \textbf{Vstup (skrátený)} & \textbf{HTML Parser} & \textbf{DOMPurify} & \textbf{Prísnejší} \\
         \hline
@@ -617,7 +589,7 @@ Tabuľka~\ref{tab:overall-improvement} zobrazuje prehľad zlepšenia HTML parser
     \centering
     \caption{Súhrnné porovnanie výkonnosti enginov}
     \label{tab:overall-improvement}
-    \begin{tabularx}{\textwidth}{|l|c|c|c|c|}
+    \begin{tabularx}{\textwidth}{|X|c|c|c|c|}
         \hline
         \textbf{Metrika} & \multicolumn{2}{c|}{\textbf{AllowTextOnly}} & \multicolumn{2}{c|}{\textbf{AllowSafeHtml}} \\
         \hline
@@ -644,7 +616,7 @@ Empirická evaluácia potvrdila nasledujúce:
     \item \textbf{Regex engine produkuje malformované HTML} — pri politike \texttt{AllowSafeHtml} regex zanecháva atribúty bez hodnôt (napr. \texttt{alert(1)} ako orphan atribút), čo je syntakticky nesprávne HTML a môže byť zdrojom ďalších zraniteľností pri parsovaní browserom.
     \item \textbf{HTML parser prekonal DOMPurify v 4 prípadoch} — pre inline CSS s JavaScript URL schémami a SVG podstromy HTML parser uplatnil prísnejšiu politiku. Tieto prípady nie sú chybami — sú dôsledkom konzervatívneho allowlist-based prístupu.
     \item \textbf{Zostávajúce odchýlky HTML parsera sú prevažne formálne} — 4 odchýlky pri \texttt{AllowTextOnly} a časť z 27 odchýlok pri \texttt{AllowSafeHtml} pochádzajú z rozdielov vo formáte výstupu (HTML entitné enkódovanie, normalizácia atribútov) alebo z konzistentne prísnejšej politiky, nie zo slabosti sanitizátora.
-    \item \textbf{Entity-encoded URL schémy zostávajú výzvou} — vstupy ako \texttt{<a href="\&\#x6A;avascript:...">} sú správne blokované HTML parserom pri politike \texttt{AllowTextOnly} (všetky href sú zahadzované), ale pri \texttt{AllowSafeHtml} HTML parser deenkóduje entity počas tokenizácie a href správne zahodí. Regex engine v oboch prípadoch entity nedekóduje a href prepustí.
+    \item \textbf{Entity-encoded URL schémy zostávajú výzvou} — vstupy ako \\ \texttt{<a href="\&\#x6A;avascript:...">} sú správne blokované HTML parserom pri politike \texttt{AllowTextOnly} (všetky href sú zahadzované), ale pri \texttt{AllowSafeHtml} HTML parser deenkóduje entity počas tokenizácie a href správne zahodí. Regex engine v oboch prípadoch entity nedekóduje a href prepustí.
 \end{itemize}
 
 \section{Obmedzenia aktuálnej implementácie}

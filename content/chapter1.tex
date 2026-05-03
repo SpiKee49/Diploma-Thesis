@@ -704,7 +704,7 @@ element.textContent = userData;
 Kern~\parencite{kern2014securing} argumentuje, že riešením nie je lepšie školenie, ale
 \textit{inherentne bezpečné API} --- programátorské rozhrania, ktoré robia bezpečnú
 cestu ľahšou ako nebezpečnú. Tento princíp je jedným z motivačných pilierov nášho
-návrhu v Kapitole~\ref{ch:navrh}.
+návrhu v Kapitole~\ref{navrh}.
  
 % --------------------------------------------------------------------------
 \subsection*{Závislosti tretích strán}
@@ -765,7 +765,7 @@ Pomýlenie kontextov --- napríklad použitie HTML kódovania v URL atribúte al
 kódovania v JavaScript kontexte --- je častým zdrojom XSS zraniteľností. OWASP explicitne
 identifikuje nesprávne kontextové kódovanie ako jednu z hlavných príčin
 XSS~\parencite{owasp2023cheatsheet}. Automatizácia kontextového kódovania je preto jednou
-z kľúčových motivácií pre frameworkové riešenia analyzované v Kapitole~\ref{ch:elm-analyza}.
+z kľúčových motivácií pre frameworkové riešenia analyzované v Kapitole~\ref{ch:elm}.
  
 % --------------------------------------------------------------------------
 \subsection*{Kompromisy medzi výkonom a bezpečnosťou}
@@ -826,7 +826,7 @@ trustedTypes.createPolicy('default', {
  
 Táto neustála evolúcia útočných techník podčiarkuje, že žiadna jednotlivá obranná
 vrstva nie je dostatočná --- princíp, ku ktorému sa vraciame pri návrhu viacvrstvovej
-obrany v Kapitole~\ref{ch:implementacia}.
+obrany v Kapitole~\ref{implementation}.
  
 % --------------------------------------------------------------------------
 \subsection*{Výzvy testovania}
@@ -841,7 +841,7 @@ WebSocket) sú ťažko dosiahnuteľné.
  
 Kombinácia oboch prístupov zvyšuje pokrytie, ale ani ich spojenie nezaručuje úplnú
 detekciu --- najmä pre DOM-based XSS, ktorý závisí od runtime stavu
-prehliadača~\parencite{melicher2018riding}.
+prehliadača~\parencite{melicher2018evalguard}.
  
 % --------------------------------------------------------------------------
 \subsection*{Organizačné výzvy}

@@ -1,4 +1,4 @@
-\chapter{Bezpečnostná analýza jazyka Elm a porovnanie s front-end frameworkmi}
+\chapter{Bezpečnostná analýza jazyka Elm a porovnanie s front-end frameworkmi\label{ch:elm}}
 
 \section{Úvod do kapitoly}
 
@@ -72,7 +72,7 @@ Aby sme zasadili Elm do kontextu, stručne zhrnieme prístupy hlavných front-en
     \centering
     \caption{Porovnanie XSS ochranných mechanizmov naprieč technológiami}
     \label{tab:xss-comparison}
-    \begin{tabularx}{\textwidth}{|l|X|X|X|}
+    \begin{tabularx}{\textwidth}{|l|c|X|c|}
         \hline
         \textbf{Technológia} & \textbf{Auto. escapovanie} & \textbf{Obídenie} & \textbf{Hranica s JS} \\
         \hline
@@ -90,7 +90,7 @@ Aby sme zasadili Elm do kontextu, stručne zhrnieme prístupy hlavných front-en
 
 \subsection*{React}
 
-React automaticky escapuje obsah vložený cez JSX syntaxu \texttt{\{expression\}}, čo zabraňuje väčšine XSS. Explicitným únikovým ventilom je atribút \texttt{dangerouslySetInnerHTML}, ktorý názvom signalizuje riziko a vyžaduje vedomé rozhodnutie vývojára. React neposkytuje ochranu pre URL atribúty ako \texttt{href} — reťazec \texttt{javascript:alert(1)} môže prejsť bez upozornenia.
+React automaticky escapuje obsah vložený cez JSX syntaxu \texttt{\{expression\}}, čo zabraňuje väčšine XSS. Explicitným \textit{únikovým ventilom}(ang. escape hatch) je atribút \texttt{dangerouslySetInnerHTML}, ktorý názvom signalizuje riziko a vyžaduje vedomé rozhodnutie vývojára. React neposkytuje ochranu pre URL atribúty ako \texttt{href} — reťazec \texttt{javascript:alert(1)} môže prejsť bez upozornenia.
 
 \subsection*{Angular}
 

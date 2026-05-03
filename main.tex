@@ -71,6 +71,9 @@
 
 \end{refsegment}
 
+% AI Declaration
+\include{preamble/ai_declaration}
+
 % Appendix
 \appendix
 \renewcommand{\thepage}{\Alph{chapter}-\arabic{page}}
@@ -82,6 +85,11 @@
 \setcounter{page}{3}
 
 \include{appendices/appendix2}
+
+\renewcommand{\thepage}{\Alph{chapter}-\arabic{page}}
+\setcounter{page}{1}
+
+\include{appendices/appendix3}
 
 
 \end{document}

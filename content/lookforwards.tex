@@ -33,7 +33,6 @@ Výskumná hypotéza je teda \textbf{potvrdená}: statický typový systém jazy
 
     \item \textbf{Tokenizer vs. regex: empirická evaluácia na 85 XSS payloadoch potvrdila nadradenosť tokenizer-based prístupu.} Tokenizer zachytáva vektory, ktoré regex engine prepúšťa — najmä obfuskované event handlery, vnorené štruktúry a SVG-based vektory. Zachovanie oboch engineov vedľa seba umožnilo priame kvantitatívne porovnanie.
 
-    \item \textbf{Defence-in-depth: integrácia DOMPurify ako druhého nezávislého sanitizačného pasu potvrdzuje princíp viacvrstvovej obrany.} Elm tokenizer je prvý pas (compile-time enforced); DOMPurify je druhý nezávislý pass na JavaScript strane. Žiadna jednotlivá vrstva nie je dostatočná; obe spolu redukujú útočnú plochu na blízko-nule pre všetky známe techniky.
 \end{enumerate}
 
 \section{Obmedzenia a otvorené otázky}

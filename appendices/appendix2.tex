@@ -71,34 +71,20 @@ Tokenizer pracuje rovnako ako prehliadač — rozloží vstup na štruktúrovan�
 \section{Štruktúra súborov}
 % ============================================================
 
-\begin{verbatim}
-elm-xss-protection/
-|
-|-- index.html           HTML stránka: načítava DOMPurify z CDN,
-|                        inicializuje Elm, definuje JS port handlery
-|
-|-- elm.js               Skompilovaný Elm kód (DEV mód, ~5000+ riadkov)
-|                        Generovaný: elm make src/Main.elm --output=elm.js
-|
-|-- elm.json             Elm konfigurácia a závislosti
-|
-|-- src/
-    |-- Main.elm         Hlavná Elm aplikácia (Browser.element)
-    |                    TEA pattern: Model - Update - View
-    |                    Tri taby: Interactive Demo, Test Suite, Comparison
-    |
-    |-- Tests.elm        Runtime test suite: 42 TestCase assertov
-    |                    + 85 ComparisonPayload pre porovnanie s DOMPurify
-    |
-    |-- Port/
-        |-- Middleware.elm   Port modul: SecurityPolicy typ, sanitize(),
-        |                    sendString(), port deklarácie
-        |                    + regex baseline sanitizér pre porovnanie
-        |
-        |-- HtmlParser.elm   Tokenizer: recursive-descent HTML parser,
-                             allowlisty, isSafeUrl(), sanitize(),
-                             stripToText()
-\end{verbatim}
+\dirtree{%
+.1 DP\_ReneBukovina/.
+.2 src/.
+.3 Port/.
+.4 HtmlParser.elm.
+.4 Middleware.elm.
+.3 Main.elm.
+.3 Tests.elm.
+.2 elm.js.
+.2 index.html.
+.2 elm.json.
+.2 .gitignore.
+.2 README.md.
+}
 
 \subsection*{Štyri bezpečnostné politiky}
 

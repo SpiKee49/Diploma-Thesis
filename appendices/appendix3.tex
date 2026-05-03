@@ -1,0 +1,37 @@
+\setcounter{figure}{0}
+\setcounter{listing}{0}
+
+\chapter{Obsah digitálneho média}
+
+\textbf{Názov odovzdaného archívu:} DP\_ReneBukovina.zip
+
+Digitálne médium obsahuje zdrojový kód proof-of-concept implementácie — Elm aplikácie \texttt{elm-playground}, ktorá slúži ako demonštračné a evaluačné prostredie pre navrhnutý port middleware.
+
+\dirtree{%
+.1 DP\_ReneBukovina/.
+.2 src/.
+.3 Port/.
+.4 HtmlParser.elm.
+.4 Middleware.elm.
+.3 Main.elm.
+.3 Tests.elm.
+.2 elm.js.
+.2 index.html.
+.2 elm.json.
+.2 .gitignore.
+.2 README.md.
+}
+
+\section*{Popis súborov}
+
+\textbf{Port/HtmlParser.elm} — implementácia tokenizer-based sanitizačného enginu popísaného v Kapitole~6. Obsahuje tokenizer (rekurzívny zostup), allowlisty elementov a atribútov, skip-mode mechanizmus pre \texttt{rawTextElements} a URL validáciu.
+
+\textbf{Port/Middleware.elm} — jediný \texttt{port module} aplikácie. Definuje typ \texttt{SecurityPolicy} a verejné API (\texttt{sanitize}, \texttt{send}, \texttt{sendString}). Zabezpečuje smerovanie na správny sanitizačný engine podľa zvolenej politiky.
+
+\textbf{Main.elm} — hlavný modul aplikácie podľa The Elm Architecture (Model--Update--View). Implementuje trojzáložkové demo UI: záložka \textit{Demo} pre interaktívne testovanie sanitizácie, záložka \textit{Tests} pre spustenie testovacej sady a záložka \textit{Comparison} pre porovnanie s DOMPurify.
+
+\textbf{Tests.elm} — runtime testovacia sada obsahujúca 85 XSS payloadov pokrývajúcich všetky kategórie útokov (skriptové injekcie, event handlery, SVG/MathML vektory, URL injekcie, HTML5 vektory a kódovacie techniky).
+
+\textbf{index.html} — vstupný bod aplikácie. Inicializuje Elm runtime, registruje port handlery pre komunikáciu s JavaScriptom a integruje knižnicu DOMPurify pre porovnávaciu evaluáciu.
+
+\textbf{elm.json} — konfigurácia Elm projektu vrátane verzie kompilátora (0.19.1) a zoznamu závislostí.

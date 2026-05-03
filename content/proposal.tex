@@ -1,4 +1,4 @@
-\chapter{Výskumná hypotéza a návrh riešenia}
+\chapter{Výskumná hypotéza a návrh riešenia \label{navrh}}
 
 \section{Formulácia výskumnej hypotézy}
 
@@ -76,7 +76,7 @@ Na validáciu podtvrdenia H1 sme systematicky testovali výstupný vektor (Elm $
     \end{tabularx}
 \end{table}
 
-Žiadny z potvrdených vektorov nepoužíva priamy \texttt{<script>} tag — naivné sanitizéry, ktoré odstraňujú iba \texttt{<script>} tagy, zlyhávajú úplne. Toto zistenie je v súlade s pokročilými bypass technikami zdokumentovanými Heidericham et al.\ \parencite{heiderich2013mxss}. \textbf{Podtvrdenie H1 je potvrdené.}
+Žiadny z potvrdených vektorov nepoužíva priamy \texttt{<script>} tag — naivné sanitizéry, ktoré odstraňujú iba \texttt{<script>} tagy, zlyhávajú úplne. Toto zistenie je v súlade s pokročilými bypass technikami zdokumentovanými Heidericham et al.\ \parencite{heiderich2013mxss}. \textbf{Hypotéza H1 je potvrdená.}
 
 \subsection*{Vizualizácia bezpečnostného perimetra Elm}
 
@@ -106,7 +106,7 @@ Prvý prístup vychádzal z priameho aplikovania poznatkov z práce Swamyho et a
 
 \subsection*{Zhodnotenie a nedostatky}
 
-Tento prístup má zásadný nedostatok, ktorý Pierce \parencite{pierce2002types} popisuje ako problém štrukturálnej transparentnosti typových aliasov: \textbf{kompilátor Elmu nerozlišuje \texttt{SafeString} od \texttt{String}}. Typový alias je len konvencia pojmenovánia — bezpečnostná záruka je čisto konvencionálna a nevynútená.
+Tento prístup má zásadný nedostatok, ktorý Pierce \parencite{pierce2002types} popisuje ako problém štrukturálnej transparentnosti typových aliasov: \textbf{kompilátor Elmu nerozlišuje \texttt{SafeString} od \texttt{String}}. Typový alias je len konvencia pomenovania, ale bezpečnostná záruka je čisto konvencionálna a nevynútená.
 
 Navyše, tento prístup rieši iba renderovací kontext (vstupný vektor č. 1), nie portovú hranicu (výstupný vektor č. 2), kde sa nachádza primárne riziko. Iterácia 1 jasne ukázala, že \textbf{vynútenie počas kompilácie vyžaduje nepriehľadné alebo algebraické typy}, nie typové aliasy.
 
@@ -273,16 +273,16 @@ Obrázok~\ref{fig:policy-mapping} zobrazuje komplexné mapovanie politík naprie
     \node[pbox, fill=gray!8] (j2) at (9.8, -3.1) {\texttt{innerHTML}};
 
     % Row 3 - AllowUrl
-    \node[pbox, fill=red!8] (p3) at (0, -4.2) {AllowUrl};
-    \node[pbox, fill=green!8] (s3) at (3.2, -4.2) {isSafeUrl\\(normalize $\rightarrow$\\scheme check)};
-    \node[pbox, fill=blue!8] (t3) at (6.6, -4.2) {\texttt{"url"}};
-    \node[pbox, fill=gray!8] (j3) at (9.8, -4.2) {\texttt{.href}};
+    \node[pbox, fill=red!8] (p3) at (0, -5.2) {AllowUrl};
+    \node[pbox, fill=green!8] (s3) at (3.2, -5.2) {isSafeUrl\\(normalize $\rightarrow$\\scheme check)};
+    \node[pbox, fill=blue!8] (t3) at (6.6, -5.2) {\texttt{"url"}};
+    \node[pbox, fill=gray!8] (j3) at (9.8, -5.2) {\texttt{.href}};
 
     % Row 4 - Passthrough
-    \node[pbox, fill=red!8] (p4) at (0, -5.2) {Passthrough};
-    \node[pbox, fill=green!8] (s4) at (3.2, -5.2) {identita\\(bez zmeny)};
-    \node[pbox, fill=blue!8] (t4) at (6.6, -5.2) {\texttt{"passthrough"}};
-    \node[pbox, fill=gray!8] (j4) at (9.8, -5.2) {\texttt{console.log}\\/ bezpečné API};
+    \node[pbox, fill=red!8] (p4) at (0, -7.2) {Passthrough};
+    \node[pbox, fill=green!8] (s4) at (3.2, -7.2) {identita\\(bez zmeny)};
+    \node[pbox, fill=blue!8] (t4) at (6.6, -7.2) {\texttt{"passthrough"}};
+    \node[pbox, fill=gray!8] (j4) at (9.8, -7.2) {\texttt{console.log}\\/ bezpečné API};
 
     % Arrows
     \foreach \i in {1,2,3,4} {
@@ -292,7 +292,7 @@ Obrázok~\ref{fig:policy-mapping} zobrazuje komplexné mapovanie politík naprie
     }
 
     % Boundary line
-    \draw[thick, red!60, dashed] (5.0, 0.3) -- (5.0, -4.8) node[below, font=\tiny, text=red!60] {portová hranica};
+    \draw[thick, red!60, dashed] (5.0, 0.3) -- (5.0, -8.1) node[below, font=\tiny, text=red!60] {portová hranica};
 
     \end{tikzpicture}
     \caption{Mapovanie bezpečnostných politík naprieč celým tokom dát. Každá politika definuje sanitizačnú stratégiu na Elm strane, tag prechádzajúci cez port a metódu vkladania na JavaScript strane.}
@@ -307,7 +307,7 @@ Pôvodná implementácia (popísaná v sekcii~\ref{sec:limitations-regex}) použ
 
 Navrhujeme preto tokenizer-based sanitizačný engine, ktorý pracuje na rovnakých hraniciach tokenov ako HTML parser prehliadača. Pipeline pozostáva z troch krokov znázornených na Obrázku~\ref{fig:tokenizer-pipeline}.
 
-\begin{figure}[h]
+\begin{figure}[H]
     \centering
     \begin{tikzpicture}[
         node distance=0.6cm and 0.8cm,
@@ -355,9 +355,93 @@ Navrhujeme preto tokenizer-based sanitizačný engine, ktorý pracuje na rovnak�
     \label{fig:tokenizer-pipeline}
 \end{figure}
 
-Tokenizer navrhujeme ako rekurzívny zostup, single-pass algoritmus, ktorý konzumuje vstupný reťazec zľava doprava. Každý znak \texttt{<} spúšťa dispatch na príslušný handler podľa nasledujúceho znaku: \texttt{!} dispatchuje na parsovanie komentára alebo DOCTYPE, \texttt{/} na parsovanie zatváraceho tagu a ľubovoľný planý \textit{nameStartChar} na parsovanie otváraceho tagu s atribútmi. Tokeny sú typizované do štyroch variantov: \texttt{TText} (textový obsah), \texttt{TOpen} (otváracie tagy s atribútmi), \texttt{TClose} (zatváracie tagy) a \texttt{TRaw} (komentáre, DOCTYPE — vždy zahodené). Tento návrh tokenu je minimalistický zámerné: prehliadačové konštrukcie, ktoré nepotrebujeme spracovávať (processing instructions, CDATA), sú subsumované pod \texttt{TRaw} a zahodené.
+Tokenizer navrhujeme ako rekurzívny zostup, single-pass algoritmus, ktorý konzumuje vstupný reťazec zľava doprava. Jednotlivé fázy tokenizera sú zobrazené na Obrázku~\ref{fig:tokenizer-phases}. Každý znak \texttt{<} spúšťa dispatch na príslušný handler podľa nasledujúceho znaku: \texttt{!} dispatchuje na parsovanie komentára alebo DOCTYPE, \texttt{/} na parsovanie zatváraceho tagu a ľubovoľný planý \textit{nameStartChar} na parsovanie otváraceho tagu s atribútmi. Tokeny sú typizované do štyroch variantov: \texttt{TText} (textový obsah), \texttt{TOpen} (otváracie tagy s atribútmi), \texttt{TClose} (zatváracie tagy) a \texttt{TRaw} (komentáre, DOCTYPE — vždy zahodené). Tento návrh tokenu je minimalistický zámerné: prehliadačové konštrukcie, ktoré nepotrebujeme spracovávať (processing instructions, CDATA), sú subsumované pod \texttt{TRaw} a zahodené.
 
 Filtrovanie implementuje \textit{skip-mode} mechanizmus: keď filter narazí na element z množiny \texttt{rawTextElements}, vstúpi do režimu preskakovania a zahodí všetky tokeny až po zodpovedajúci zatvárací tag, pričom správne sleduje hĺbku vnorenia (napr. vnorené \texttt{<svg>} v SVG). Tento prístup garantuje, že elementy schopné spúšťať skripty sú zahodené vrátane ich celého obsahu — nie iba samotné tagy.
+
+
+\begin{figure}[h]
+    \centering
+    \caption{Fázy navrhovaného tokenizera: Data, OpenTag, CloseTag, Comment/DOCTYPE a Bogus — dispatch podľa prvého znaku za \texttt{<}.}
+    \label{fig:tokenizer-phases}
+    \resizebox{\textwidth}{!}{
+    \begin{tikzpicture}[
+        font=\sffamily,
+        comp/.style={
+            rectangle,
+            rounded corners=6pt,
+            minimum width=3.2cm,
+            minimum height=1.4cm,
+            text centered,
+            draw,
+            line width=0.8pt,
+            align=center
+        },
+        portcomp/.style={comp, fill=blue!10,   draw=blue!60!black},
+        extcomp/.style ={comp, fill=orange!10,  draw=orange!60, dashed},
+        elmcomp/.style ={comp, fill=green!12,   draw=green!60!black},
+        jscomp/.style  ={comp, fill=gray!12,    draw=gray!50},
+        fwd/.style={
+            -Stealth,
+            line width=0.7pt
+        },
+        ret/.style={
+            -Stealth,
+            dashed,
+            line width=0.6pt,
+            gray
+        },
+        lbl/.style={font=\small, midway, below=2pt},
+        rlbl/.style={font=\small, midway, above=4pt, gray}
+        ]
+
+        \node[portcomp] (loop) {
+            \textbf{Tokenizačná slučka}\\
+            \footnotesize tokenizeLoop
+        };
+
+        \node[extcomp, right=1.6cm of loop] (tag) {
+            \textbf{Rozpoznávanie značky}\\
+            \footnotesize parse tag
+        };
+
+        \node[elmcomp, right=1.6cm of tag] (attrs) {
+            \textbf{Slučka atribútov}\\
+            \footnotesize parse attributes
+        };
+
+        \node[jscomp, right=1.6cm of attrs] (oneattr) {
+            \textbf{Jeden atribút}\\
+            \footnotesize parse single attribute
+        };
+
+        \draw[fwd] (loop)  -- node[lbl]{} (tag);
+        \draw[fwd] (tag)   -- node[lbl]{} (attrs);
+        \draw[fwd] (attrs) -- node[lbl]{} (oneattr);
+
+        \draw[ret]
+            (oneattr.north) -- ++(0, 0.9)
+            -- node[rlbl]{vrát atribút}
+            ($(attrs.north) + (1, 0.9)$)
+            -- (attrs.north);
+
+        \draw[ret]
+            ($(attrs.north) + (-0.3, 0)$)  -- ++(0, 1.5)
+            -- node[rlbl]{zoznam atribútov}
+            ($(tag.north) + (1, 1.5)$)
+            -- (tag.north);
+
+        \draw[ret]
+            ($(tag.north) + (-0.3, 0)$) -- ++(0, 2.1)
+            -- node[rlbl]{token}
+            ($(loop.north) + (0, 2.1)$)
+            -- (loop.north);
+
+    \end{tikzpicture}
+    }
+\end{figure}
+
+
 \subsection*{Praktický príklad navrhovanej funkcionality tokenizera}
 \subsubsection*{HTML vstup}
 \begin{lstlisting}[language=HTML]
@@ -368,8 +452,7 @@ Filtrovanie implementuje \textit{skip-mode} mechanizmus: keď filter narazí na 
 </div>
 \end{lstlisting}
 \subsubsection*{Faza 1: Tokenizácia}
-Algoritmus číta vstupný reťazec \textbf{zľava doprava}, znak po znaku. Ak natrafí na \texttt{<}, 
-rozhodne sa podľa nasledujucého znaku, či ide o otvaracie tagy, zatvaracie tagy, komentar alebo iný konštrukt.
+Algoritmus číta vstupný reťazec \textbf{zľava doprava}, znak po znaku. Ak natrafí na \texttt{<}, rozhodne sa podľa nasledujúceho znaku, či ide o otváracie tagy, zatváracie tagy, komentár alebo iný konštrukt. Hlavná slučka je znázornená na Obrázku~\ref{fig:main-tokenizer-loop}, mechanizmus rozpoznávania tagov na Obrázku~\ref{fig:tokenizer-tag-recognition}.
 
 
 \begin{algorithm}[H]
@@ -409,9 +492,23 @@ rozhodne sa podľa nasledujucého znaku, či ide o otvaracie tagy, zatvaracie ta
 \EndFunction
 \end{algorithmic}
 \end{algorithm}
- 
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\textwidth]{assets/images/main-tokenizer-loop.png}
+    \caption{Hlavná slučka tokenizera: znak po znaku konzumuje vstupný reťazec a odosiela ho na príslušný handler.}
+    \label{fig:main-tokenizer-loop}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\textwidth]{assets/images/tokenizer-tag-recognition.png}
+    \caption{Rozpoznávanie tagov: dispatch na základe znaku nasledujúceho za \texttt{<} — komentár/DOCTYPE, zatvárací tag alebo otváracie tagy s atribútmi.}
+    \label{fig:tokenizer-tag-recognition}
+\end{figure}
+
 \subsubsection*{Vysledok tokenizácie}
-Výsledkom procesu tokenizácie je zoznam objektov odzrkadlujúci štruktúru textu.
+Výsledkom procesu tokenizácie je zoznam objektov odzrkadlujúci štruktúru textu. Parsovanie atribútov otváraceho tagu a extrakcia ich hodnôt sú detailne znázornené na Obrázkoch~\ref{fig:tokenizer-atributes} a~\ref{fig:tokenizer-atribute-value-parser}.
 \begin{lstlisting}[language=Python, breaklines=true]
 tokens = [
     TOpen(tag="div", attrs={"class": "safe"}),
@@ -426,6 +523,20 @@ tokens = [
     TClose(tag="div")
 ]
 \end{lstlisting}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\textwidth]{assets/images/tokenizer-atributes.png}
+    \caption{Parsovanie atribútov otváraceho tagu: iterácia cez dvojice meno/hodnota s podporou citovaných aj necitovaných hodnôt.}
+    \label{fig:tokenizer-atributes}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\textwidth]{assets/images/tokenizer-atribute-value-parser.png}
+    \caption{Parser hodnoty atribútu: rozvetvenie podľa úvodného znaku (\texttt{"}, \texttt{'} alebo necitovaná hodnota) a extrakcia po ukončovací znak.}
+    \label{fig:tokenizer-atribute-value-parser}
+\end{figure}
 
 \subsubsection*{Fáza 2: Filtrovanie s možnosťou preskakovania (Skip---Mode)}
 
@@ -534,7 +645,7 @@ Citam token po tokene:
 
 \subsection*{Návrh allowlistov a kategorizácia elementov}
 
-Allowlist-based prístup (whitelist) je navrhnutý v súlade s odporúčaniami \\ OWASP \parencite{owasp2023prevention}: explicitne povoliť bezpečné konštrukcie je robustnejšie ako snažiť sa zakázať všetky nebezpečné (blacklist), pretože nové útočné vektory sa objavujú rýchlejšie, ako je možné aktualizovať zoznam zakázaných konštrukcií.
+Allowlist-based prístup (whitelist) je navrhnutý v súlade s odporúčaniami \\ OWASP \parencite{owasp2023cheatsheet}: explicitne povoliť bezpečné konštrukcie je robustnejšie ako snažiť sa zakázať všetky nebezpečné (blacklist), pretože nové útočné vektory sa objavujú rýchlejšie, ako je možné aktualizovať zoznam zakázaných konštrukcií.
 
 Elementy sú kategorizované do dvoch skupín: povolené elementy spracované cez allowlist a blokované elementy, ktorých celé podstromy sú zahodené. Tabuľka~\ref{tab:element-categorization} zobrazuje dizajnovú taxonómiu.
 
@@ -581,7 +692,7 @@ Atribúty sú navrhnuté v trojúrovňovom modeli:
 
 \subsection*{Návrh validácie URL}
 
-Validácia URL adresuje problém, kde jednoduchá kontrola schémy (\texttt{javascript:}, \texttt{data:}, \texttt{vbscript:}) môže byť obídená obfuskáciou. Podľa WHATWG URL špecifikácie prehliadače ignorujú určité znaky pred parsovaním URL — útočník môže vložiť tabulátory, nové riadky alebo null bajty do schémy (napr. \texttt{java\textbackslash tscript:}) a prehliadač ich pred vykonaním odstráni.
+Validácia URL adresuje problém, kde jednoduchá kontrola schémy \\ (\texttt{javascript:}, \texttt{data:}, \texttt{vbscript:}) môže byť obídená obfuskáciou. Podľa WHATWG URL špecifikácie \parencite{whatwg2023url} prehliadače ignorujú určité znaky pred parsovaním URL — útočník môže vložiť tabulátory, nové riadky alebo null bajty do schémy (napr. \texttt{java\textbackslash tscript:}) a prehliadač ich pred vykonaním odstráni.
 
 Navrhujeme preto dvojkrokovú validáciu:
 
@@ -618,7 +729,7 @@ Tabuľka~\ref{tab:url-validation-design} ilustruje navrhované správanie valid�
 
 Obrázok~\ref{fig:defence-in-depth} znázorňuje navrhovaný model viacvrstvovej obrany.
 
-\begin{figure}[h]
+\begin{figure}[H]
     \centering
     \resizebox{\textwidth}{!}{
     \begin{tikzpicture}[
@@ -661,7 +772,7 @@ Kontrakt medzi vrstvami je nasledovný: Elm tokenizer je prvý filter operujúci
 
 Obrázok \ref{fig:middleware-flow} znázorňuje kompletný tok dát cez finálnu architektúru middlewaru, vrátane oboch sanitizačných pasov.
 
-\begin{figure}[h]
+\begin{figure}[H]
     \centering
     \resizebox{\textwidth}{!}{
     \begin{tikzpicture}[
@@ -697,7 +808,7 @@ Obrázok \ref{fig:middleware-flow} znázorňuje kompletný tok dát cez finálnu
 
     % Arrows
     \draw[arrow] (rawdata) -- (policy);
-    \draw[arrow] (policy) -- node[above, font=\tiny] {aplikuje politiku} (sanitized);
+    \draw[arrow] (policy) -- node[above=0.5cm, font=\tiny] {aplikuje politiku} (sanitized);
     \draw[arrow, draw=green!60!black] (sanitized) -- (portboundary);
     \draw[arrow] (portboundary) -- (dompurify);
     \draw[arrow, draw=orange!60] (dompurify) -- (dom);
@@ -735,7 +846,7 @@ Tabuľka \ref{tab:tech-comparison} zasadzuje náš POC do kontextu existujúcich
     \centering
     \caption{Porovnanie XSS ochranných mechanizmov naprieč technológiami}
     \label{tab:tech-comparison}
-    \begin{tabularx}{\textwidth}{|l|c|c|X|}
+    \begin{tabularx}{\textwidth}{|l|c|X|c|}
         \hline
         \textbf{Technológia} & \textbf{Auto-escapovanie} & \textbf{Bypass} & \textbf{Hranica s JS} \\
         \hline
@@ -756,7 +867,7 @@ Tabuľka \ref{tab:tech-comparison} zasadzuje náš POC do kontextu existujúcich
 \subsection*{Pôvodný regex-based sanitizačný engine}
 \label{sec:limitations-regex}
 
-Pôvodná verzia sanitizačného enginu používala regulárne výrazy — prístup, o ktorom Bates et al.\ \parencite{bates2010regular} dokázali, že je inherentne bypassovateľný pre ľubovoľné HTML. Toto obmedzenie bolo adresované návrhom tokenizer-based enginu popísaným v sekcii~5.6.4. Regex engine je zachovaný ako \texttt{sanitizeRegex} pre porovnávaciu evaluáciu (nie pre produkčné použitie). Napriek tomuto zlepšeniu tokenizer nie je spec-compliantný HTML5 parser — zostávajúce medzery sú zdokumentované v Kapitole~6.
+Pôvodná verzia sanitizačného enginu používala regulárne výrazy — prístup, o ktorom Bates et al.\ \parencite{bates2010regular} dokázali, že je inherentne obiditelne pre ľubovoľné HTML. Toto obmedzenie bolo adresované návrhom tokenizer-based enginu popísaným v sekcii~5.6.4. Regex engine je zachovaný ako \texttt{sanitizeRegex} pre porovnávaciu evaluáciu (nie pre produkčné použitie). Napriek tomuto zlepšeniu tokenizer nie je spec-compliantný HTML5 parser — zostávajúce medzery sú zdokumentované v Kapitole~6.
 
 \subsection*{Vstupný vektor nie je pokrytý}
 
